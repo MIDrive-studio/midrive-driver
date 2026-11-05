@@ -12,6 +12,7 @@ import { whereToSend } from "@/lib/where-to-send";
 import { OutstandingDocumentsProvider, useOutstandingDocuments } from "@/lib/outstanding-documents";
 import { InspectionSyncProvider } from "@/lib/inspection-sync";
 import { registerForPushNotificationsAsync } from "@/lib/push-notifications";
+import { holdUpright } from "@/lib/orientation";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -91,18 +92,32 @@ function RootNavigator() {
     void registerForPushNotificationsAsync(driver.id);
   }, [driver]);
 
-  // Tapping a push takes a driver to Home, where the Tomorrow card reads the
-  // latest assignment fresh rather than trusting whatever the notification
-  // itself said -- see useTomorrowAssignment. Covers both a tap that arrives
-  // while the app is already running and one that cold-starts it.
+  // Tapping a push opens the tab it is about -- an availability request, a
+  // payslip, a scorecard (the portal sets data.type; see lib/push/drivers.ts
+  // there) -- and anything else, like Tomorrow's schedule, goes to Home, where
+  // the Tomorrow card reads the latest assignment fresh rather than trusting
+  // whatever the notification itself said. Each screen loads its own data, so
+  // nothing is taken from the push but where to go. Covers both a tap that
+  // arrives while the app is already running and one that cold-starts it.
   useEffect(() => {
+    const open = (response: Notifications.NotificationResponse) => {
+      const type = response.notification.request.content.data?.type;
+      const tab =
+        type === "availability_request"
+          ? "/(tabs)/availability"
+          : type === "payslip"
+            ? "/(tabs)/payroll"
+            : type === "scorecard"
+              ? "/(tabs)/performance"
+              : "/(tabs)/home";
+      router.replace(tab);
+    };
+
     Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response) router.replace("/(tabs)/home");
+      if (response) open(response);
     });
 
-    const subscription = Notifications.addNotificationResponseReceivedListener(() => {
-      router.replace("/(tabs)/home");
-    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
 
     return () => subscription.remove();
   }, [router]);
@@ -185,6 +200,10 @@ function RootNavigator() {
     </>
   );
 }
+
+// Upright everywhere but the van camera -- see lib/orientation.ts. Called
+// here, once, as the app loads, so no screen ever opens sideways by accident.
+holdUpright();
 
 export default function RootLayout() {
   // SafeAreaProvider is what makes useSafeAreaInsets() return real numbers.

@@ -2,7 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import { isShiftActive, locationAlreadyAgreed, shiftStartedAt, shiftStoppedNotice, clearShiftStoppedNotice, startShift } from "@/lib/location";
+import {
+  isShiftActive,
+  locationAlreadyAgreed,
+  shiftStartedAt,
+  shiftStoppedNotice,
+  clearShiftStoppedNotice,
+  startShift,
+  findOpenShift,
+  resumeShift,
+  endOpenShift,
+  type OpenShift,
+} from "@/lib/location";
 import { startedAtLabel, workedLabel } from "@/lib/worked";
 import { checksForDate, isSubmitted } from "@/lib/inspection";
 import { useInspectionSync } from "@/lib/inspection-sync";
@@ -72,6 +83,8 @@ export function ShiftCard({ driver }: { driver: Driver }) {
   const [error, setError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [stoppedNotice, setStoppedNotice] = useState<string | null>(null);
+  // A shift the server has open that this phone does not (reinstalled mid-shift).
+  const [openShift, setOpenShift] = useState<OpenShift | null>(null);
 
   // Re-rendered each minute so the timer moves. A second-by-second clock on a
   // screen nobody is watching is battery spent for nothing.
@@ -123,6 +136,39 @@ export function ShiftCard({ driver }: { driver: Driver }) {
     [driver.company_id, driver.id, driver.site_id]
   );
 
+  /** Picks the open shift back up; then, for "End it", straight to ending it. */
+  const pickUp = useCallback(
+    async (open: OpenShift, thenEnd: boolean) => {
+      setError(null);
+      setPermissionDenied(false);
+      setBusy(true);
+      const result = await resumeShift(open, { driverId: driver.id, companyId: driver.company_id, siteId: driver.site_id }, askForDisclosure);
+      setBusy(false);
+      if (result.ok) {
+        setOpenShift(null);
+        setActive(true);
+        setStartedAt(open.startedAt);
+        if (thenEnd) router.push("/end-shift");
+        return;
+      }
+      // Location refused: "End it" still has to work, so end it on the server.
+      if (thenEnd) {
+        setBusy(true);
+        const failure = await endOpenShift(open);
+        setBusy(false);
+        if (!failure) {
+          setOpenShift(null);
+          return;
+        }
+        setError(failure);
+        return;
+      }
+      setError(result.reason || null);
+      setPermissionDenied(result.needsSettings);
+    },
+    [driver.company_id, driver.id, driver.site_id, router]
+  );
+
   // Read on focus rather than on mount, because the moment this has to be right
   // is the moment the driver comes back from submitting a walk-around.
   useFocusEffect(
@@ -169,7 +215,15 @@ export function ShiftCard({ driver }: { driver: Driver }) {
         }
 
         setReadyCheck(check);
+
+        // Nothing on the phone, but the server may still have a shift open --
+        // the app reinstalled mid-shift. Offered back before anything else, and
+        // never auto-started over: Start shift would only be refused.
+        const open = on ? null : await findOpenShift(driver.id).catch(() => null);
+        if (cancelled) return;
+        setOpenShift(open);
         setReady(true);
+        if (open) return;
 
         // The automatic start. Per check, not per app run -- a driver who
         // does a second check later in the same session must get the same
@@ -188,7 +242,7 @@ export function ShiftCard({ driver }: { driver: Driver }) {
       return () => {
         cancelled = true;
       };
-    }, [begin, completeCheckFor])
+    }, [begin, completeCheckFor, driver.id])
   );
 
   useEffect(() => {
@@ -241,6 +295,53 @@ export function ShiftCard({ driver }: { driver: Driver }) {
         >
           <Feather name="square" size={16} color="white" />
           <Text className="text-base font-bold text-white">End shift</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // A shift still open on the server from before the app was reinstalled.
+  if (openShift) {
+    return (
+      <View className="mb-4 rounded-xl border border-warn-line bg-surface p-4">
+        <Text className="text-base font-bold text-ink">You still have a shift open</Text>
+        <Text className="mt-1 text-sm text-ink-subtle">
+          Started {startedAtLabel(openShift.startedAt)}
+          {openShift.registration ? ` on ${openShift.registration}` : ""}. Carry on with it, or end it now.
+        </Text>
+        {error && <Text className="mt-2 text-sm text-red-600">{error}</Text>}
+        {permissionDenied && (
+          <Pressable onPress={() => Linking.openSettings()} className="mt-1 flex-row items-center gap-1">
+            <Feather name="settings" size={12} color="#475569" />
+            <Text className="text-xs font-medium text-slate-600">Open Settings</Text>
+          </Pressable>
+        )}
+
+        <Pressable
+          onPress={() => pickUp(openShift, false)}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Carry on with this shift"
+          className="mt-3 flex-row items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 active:bg-emerald-700 disabled:opacity-50"
+        >
+          {busy ? (
+            <ActivityIndicator color="white" />
+          ) : (
+            <>
+              <Feather name="play" size={16} color="white" />
+              <Text className="font-semibold text-white">Carry on with this shift</Text>
+            </>
+          )}
+        </Pressable>
+        <Pressable
+          onPress={() => pickUp(openShift, true)}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="End it"
+          className="mt-2 flex-row items-center justify-center gap-2 rounded-xl border border-red-200 py-3 active:bg-red-50 disabled:opacity-50"
+        >
+          <Feather name="square" size={16} color="#dc2626" />
+          <Text className="font-semibold text-red-600">End it</Text>
         </Pressable>
       </View>
     );

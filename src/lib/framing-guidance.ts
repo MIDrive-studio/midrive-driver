@@ -43,9 +43,10 @@ const MESSAGES: Record<FramingState, string> = {
   unknown: "Line the van up with the outline",
 };
 
-// Held upright in portrait, gravity sits almost entirely on the y axis. Pitch
-// is how far the phone is tipped forward or back from that; roll is how far it
-// is twisted.
+// Held upright, gravity sits almost entirely on one of the screen axes -- y in
+// portrait, x on its side, which is how the van camera is held. Pitch is how
+// far the phone is tipped forward or back from that; roll is how far it is
+// twisted off level.
 //
 // The tolerances are wide on purpose. This is a person holding a phone in a
 // yard, often in gloves, sometimes in the rain. A guide that turns red at four
@@ -80,9 +81,10 @@ export function useFramingGuidance(active: boolean): Guidance {
         return;
       }
 
-      // With the phone upright in portrait, y carries gravity and x should be
-      // near zero. A large x means it has been twisted.
-      if (Math.abs(x) > ROLL_TOLERANCE && Math.abs(y) > 0.4) {
+      // Whichever of x and y carries gravity (y upright, x sideways), the
+      // other should be near zero. A large share on both means the phone has
+      // been twisted off level.
+      if (Math.min(Math.abs(x), Math.abs(y)) > ROLL_TOLERANCE && Math.max(Math.abs(x), Math.abs(y)) > 0.4) {
         setState("rolled");
         return;
       }

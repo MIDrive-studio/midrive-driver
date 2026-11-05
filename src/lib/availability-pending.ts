@@ -11,10 +11,10 @@ import type { AvailabilityStatusResponse } from "@/types/availability";
 // open the availability screen and look -- which is exactly the thing a driver
 // has no reason to do until somebody tells them to.
 //
-// This is not a push notification. The app has none: there is no
-// expo-notifications, no token storage and nothing server-side to send one, so
-// a driver with the app closed still learns about a request when they next open
-// it. What this fixes is that once they do open it, the app tells them.
+// This is not the push notification -- that is sent by the portal when the
+// request goes out (app/api/rota/availability-request/notify there), and a
+// driver can miss it, refuse notifications, or have no token yet. What this
+// makes sure of is that once they open the app, the app tells them.
 //
 // Rechecked when the app comes back to the foreground, because a driver who
 // leaves it open in a pocket all morning would otherwise carry a stale count

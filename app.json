@@ -2,8 +2,8 @@
   "expo": {
     "name": "MiDrive DA",
     "slug": "midrive-driver",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "version": "1.0.1",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "midrivedriver",
     "userInterfaceStyle": "automatic",
@@ -12,26 +12,14 @@
       "supportsTablet": false,
       "infoPlist": {
         "UIBackgroundModes": [
-          "location",
           "location"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "uk.co.unitedeliveries.midrivedriver",
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION",
-        "CAMERA",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_LOCATION",
-        "android.permission.CAMERA",
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
@@ -74,7 +62,9 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "MiDrive DA uses your location to track your shift and share it with dispatch while you're on duty.",
+          "locationWhenInUsePermission": "MiDrive DA uses your location to show dispatch where you are, for example so they can track deliveries in progress and confirm you've reached your drop-off locations.",
+          "locationAlwaysAndWhenInUsePermission": "MiDrive DA tracks your location while your shift is active, including when the app is in the background, so dispatch can see your position on the live map and coordinate deliveries. Sharing starts when you start your shift and stops automatically when you end it.",
+          "locationAlwaysPermission": "MiDrive DA tracks your location while your shift is active, including when the app is in the background, so dispatch can see your position on the live map and coordinate deliveries. Sharing starts when you start your shift and stops automatically when you end it.",
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
@@ -95,6 +85,12 @@
         {
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#1f5089"
+        }
+      ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
         }
       ]
     ],

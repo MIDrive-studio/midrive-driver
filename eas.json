@@ -40,6 +40,12 @@
         "serviceAccountKeyPath": "./play-service-account.json",
         "track": "internal",
         "releaseStatus": "draft"
+      },
+      "ios": {
+        "ascApiKeyPath": "./AuthKey_2A8XU3J4G6.p8",
+        "ascApiKeyIssuerId": "70d1fab4-fe51-49b6-858c-64a89b562c26",
+        "ascApiKeyId": "2A8XU3J4G6",
+        "ascAppId": "6820240688"
       }
     }
   }

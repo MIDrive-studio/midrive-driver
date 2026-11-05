@@ -167,29 +167,22 @@ export type StartShiftResult =
   | { ok: true }
   | { ok: false; reason: string; needsSettings: boolean };
 
-/**
- * Begins a shift, and with it location sharing.
- *
- * `onDisclosure` is asked before the background permission is requested, and a
- * false answer stops everything. Google requires a prominent in-app explanation
- * of background collection *before* the system prompt appears; a request made
- * without one is the most common reason a location app is rejected. It is a
- * parameter rather than a dialog in here so the wording lives in the UI layer,
- * where it can be read and reviewed as copy rather than buried in a helper.
- *
- * `context.inspectionId` is the vehicle check this shift is being opened
- * against. start_shift() on the server refuses a check that has already
- * opened a shift before -- that rule is the entire reason this now talks to
- * the server at all. On good signal it's enforced immediately, before
- * anything starts. On bad signal the shift still begins (never make a driver
- * wait to start their day over a network call), and reconcileActiveShift()
- * below settles the question once signal is back -- including stopping
- * sharing again if the answer turns out to have been no.
- */
-export async function startShift(
-  context: Pick<DriverLocationContext, "driverId" | "companyId" | "siteId" | "inspectionId" | "vehicleId" | "registration">,
-  onDisclosure: () => Promise<boolean>
-): Promise<StartShiftResult> {
+/** The background-location sharing itself, once a shift is on the phone. */
+async function startSharing(): Promise<void> {
+  await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
+    accuracy: Location.Accuracy.Balanced,
+    timeInterval: 5 * 60_000,
+    distanceInterval: 100,
+    showsBackgroundLocationIndicator: true,
+    foregroundService: {
+      notificationTitle: "MiDrive DA",
+      notificationBody: "Sharing your location while on shift.",
+    },
+  });
+}
+
+/** Both location permissions, asked for with the disclosure first. Null when granted. */
+async function askForLocation(onDisclosure: () => Promise<boolean>): Promise<Exclude<StartShiftResult, { ok: true }> | null> {
   const foreground = await Location.requestForegroundPermissionsAsync();
   if (foreground.status !== "granted") {
     return {
@@ -215,6 +208,105 @@ export async function startShift(
       needsSettings: !background.canAskAgain,
     };
   }
+  return null;
+}
+
+/**
+ * A shift the server has open that this phone knows nothing about -- the app
+ * was deleted and reinstalled mid-shift, or the driver changed phones. Without
+ * this the driver was stuck: Start shift is refused ("a shift is already
+ * open") and there was no End shift button, because the phone had no shift.
+ */
+export type OpenShift = { id: string; startedAt: number; inspectionId: string; vehicleId: string; registration: string };
+
+export async function findOpenShift(driverId: string): Promise<OpenShift | null> {
+  const { data: shift } = await supabase
+    .from("driver_shifts")
+    .select("id, started_at, inspection_id")
+    .eq("driver_id", driverId)
+    .is("ended_at", null)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!shift) return null;
+
+  const { data: check } = await supabase
+    .from("vehicle_inspections")
+    .select("vehicle_id, van_registration")
+    .eq("id", shift.inspection_id)
+    .maybeSingle();
+
+  return {
+    id: shift.id as string,
+    startedAt: new Date(shift.started_at as string).getTime(),
+    inspectionId: shift.inspection_id as string,
+    vehicleId: (check?.vehicle_id as string) ?? "",
+    registration: (check?.van_registration as string) ?? "",
+  };
+}
+
+/**
+ * Picks an open server shift back up on this phone: the timer from when it
+ * really started, location sharing on again, and the End shift button back --
+ * so it ends the normal way, damage question and all.
+ */
+export async function resumeShift(
+  open: OpenShift,
+  driver: Pick<DriverLocationContext, "driverId" | "companyId" | "siteId">,
+  onDisclosure: () => Promise<boolean>
+): Promise<StartShiftResult> {
+  const refused = await askForLocation(onDisclosure);
+  if (refused) return refused;
+
+  await AsyncStorage.setItem(
+    DRIVER_CONTEXT_KEY,
+    JSON.stringify({
+      ...driver,
+      inspectionId: open.inspectionId,
+      vehicleId: open.vehicleId,
+      registration: open.registration,
+      startedAt: open.startedAt,
+      serverShiftId: open.id,
+      locallyEndedAt: null,
+    } satisfies DriverLocationContext)
+  );
+  await startSharing();
+  return { ok: true };
+}
+
+/** Ends an open server shift without picking it up first: for a driver who
+ *  will not allow location again just to end it. */
+export async function endOpenShift(open: OpenShift): Promise<string | null> {
+  const attempt = await callShiftRpc("end_shift", { p_shift_id: open.id }, 15_000);
+  if (attempt.kind === "ok") return null;
+  return attempt.kind === "rejected" ? attempt.reason : "No signal. Try again in a moment.";
+}
+
+/**
+ * Begins a shift, and with it location sharing.
+ *
+ * `onDisclosure` is asked before the background permission is requested, and a
+ * false answer stops everything. Google requires a prominent in-app explanation
+ * of background collection *before* the system prompt appears; a request made
+ * without one is the most common reason a location app is rejected. It is a
+ * parameter rather than a dialog in here so the wording lives in the UI layer,
+ * where it can be read and reviewed as copy rather than buried in a helper.
+ *
+ * `context.inspectionId` is the vehicle check this shift is being opened
+ * against. start_shift() on the server refuses a check that has already
+ * opened a shift before -- that rule is the entire reason this now talks to
+ * the server at all. On good signal it's enforced immediately, before
+ * anything starts. On bad signal the shift still begins (never make a driver
+ * wait to start their day over a network call), and reconcileActiveShift()
+ * below settles the question once signal is back -- including stopping
+ * sharing again if the answer turns out to have been no.
+ */
+export async function startShift(
+  context: Pick<DriverLocationContext, "driverId" | "companyId" | "siteId" | "inspectionId" | "vehicleId" | "registration">,
+  onDisclosure: () => Promise<boolean>
+): Promise<StartShiftResult> {
+  const refused = await askForLocation(onDisclosure);
+  if (refused) return refused;
 
   const attempt = await callShiftRpc("start_shift", { p_inspection_id: context.inspectionId }, 20_000);
 
@@ -234,16 +326,7 @@ export async function startShift(
     } satisfies DriverLocationContext)
   );
 
-  await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
-    accuracy: Location.Accuracy.Balanced,
-    timeInterval: 5 * 60_000,
-    distanceInterval: 100,
-    showsBackgroundLocationIndicator: true,
-    foregroundService: {
-      notificationTitle: "MiDrive DA",
-      notificationBody: "Sharing your location while on shift.",
-    },
-  });
+  await startSharing();
 
   return { ok: true };
 }

@@ -11,6 +11,10 @@ const BUCKET = "vehicle-inspections";
 // adds a third, and two of those per angle across eight angles is a request
 // that fails on size rather than on anything to do with the van.
 const TARGET_WIDTH = 1600;
+/** Walk-round photos are cropped to 16:9 (see capture.tsx) and kept this wide:
+ *  2048 x 1152, about the pixels the old 1600-wide 4:3 photos had, now nearly
+ *  all van rather than sky and tarmac. */
+const WIDE_TARGET_WIDTH = 2048;
 const JPEG_QUALITY = 0.72;
 
 // ---------------------------------------------------------------------------
@@ -54,9 +58,33 @@ export function isPoorQuality(photo: CapturedPhoto): boolean {
  */
 export async function prepareCapture(
   uri: string,
-  position: InspectionPosition
+  position: InspectionPosition,
+  /** Crop the camera's 4:3 shot to the middle 16:9 strip the preview showed. */
+  wide = false
 ): Promise<CapturedPhoto> {
-  const resized = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: TARGET_WIDTH } }], {
+  const actions: ImageManipulator.Action[] = [];
+  let source = uri;
+  if (wide) {
+    // The crop the preview made, made again on the photograph, so what the
+    // driver lined up is exactly what is kept -- on iPhone too, where the
+    // camera always takes 4:3 whatever the preview is.
+    //
+    // Measured after the photo is turned upright, never from the size the
+    // camera reports: some phones report it before rotation, which would
+    // make a sideways photo look portrait and cut the wrong strip.
+    const upright = await ImageManipulator.manipulateAsync(uri, [], { compress: 1, format: ImageManipulator.SaveFormat.JPEG });
+    source = upright.uri;
+    const { width, height } = upright;
+    // Only a landscape photo is cut: one taken with the phone held upright
+    // (the screen is turned sideways, but a phone can still be held either
+    // way) is kept whole rather than cut to a thin vertical strip.
+    if (width > height) {
+      const strip = Math.min(height, Math.round((width * 9) / 16));
+      actions.push({ crop: { originX: 0, originY: Math.round((height - strip) / 2), width, height: strip } });
+    }
+  }
+  actions.push({ resize: { width: wide ? WIDE_TARGET_WIDTH : TARGET_WIDTH } });
+  const resized = await ImageManipulator.manipulateAsync(source, actions, {
     compress: JPEG_QUALITY,
     format: ImageManipulator.SaveFormat.JPEG,
   });
