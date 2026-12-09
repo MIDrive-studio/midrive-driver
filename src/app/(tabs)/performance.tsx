@@ -5,7 +5,17 @@ import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
 import { ScoreTrend } from "@/components/score-trend";
-import { performanceCoaching, type PerformanceCoaching, type CoachingTip, mentorScore, type MentorScore, type MentorDay } from "@/lib/portal-api";
+import {
+  performanceCoaching,
+  type PerformanceCoaching,
+  type CoachingTip,
+  mentorScore,
+  type MentorScore,
+  type MentorDay,
+  metricBreakdown,
+  type MetricBreakdown,
+  BREAKDOWN_METRIC_KEYS,
+} from "@/lib/portal-api";
 import {
   DRIVER_METRICS,
   TIER_LABEL,
@@ -676,6 +686,103 @@ function MovementLine({ moved, delta }: { moved: Direction; delta: number | null
   );
 }
 
+const shortDay = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+/**
+ * The driver's own failures behind the tile that week, straight from the
+ * Amazon Daily Reports: a count per reason, then each one with its date and
+ * tracking ID so they can remember the drop. Customer details stay out.
+ */
+function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
+  if (!breakdown) {
+    return (
+      <View className="mt-4 flex-row items-center gap-2">
+        <ActivityIndicator size="small" color="#64748b" />
+        <Text className="text-xs text-slate-500">Checking your Daily Reports…</Text>
+      </View>
+    );
+  }
+  if (breakdown.status !== "ready") return null;
+
+  const total = breakdown.incidents.length;
+  if (breakdown.reportMissing && total === 0) {
+    return (
+      <View className="mt-4 rounded-xl border border-slate-200 p-4">
+        <Text className="text-base font-bold text-slate-900">What happened that week</Text>
+        <Text className="mt-1 text-sm text-slate-600">The details for this week aren&apos;t in yet -- check back in a day or two.</Text>
+      </View>
+    );
+  }
+  return (
+    <View className="mt-4 rounded-xl border border-slate-200 p-4">
+      <Text className="text-base font-bold text-slate-900">What happened that week</Text>
+      {breakdown.occurredWeek != null && total > 0 && (
+        <Text className="mt-1 text-xs text-slate-500">
+          Amazon reports these about four weeks late -- they happened in week {breakdown.occurredWeek}.
+        </Text>
+      )}
+      {breakdown.keyAreas && breakdown.keyAreas.length > 0 && (
+        <View className="mt-2 gap-2">
+          <View className="rounded-lg border-2 border-blue-200 bg-blue-50 p-3">
+            <Text className="text-xs font-semibold uppercase text-blue-700">Key area to work on</Text>
+            <Text className="mt-0.5 text-base font-bold text-slate-900">{breakdown.keyAreas[0].title}</Text>
+            {breakdown.keyAreas[0].advice ? <Text className="mt-1 text-sm text-slate-800">{breakdown.keyAreas[0].advice}</Text> : null}
+          </View>
+          {breakdown.keyAreas.slice(1).map((k) => (
+            <View key={k.key} className="rounded-lg bg-slate-50 p-3">
+              <Text className="text-sm font-semibold text-slate-900">{k.title}</Text>
+              {k.advice ? <Text className="mt-0.5 text-xs text-slate-600">{k.advice}</Text> : null}
+            </View>
+          ))}
+        </View>
+      )}
+      {breakdown.official && (
+        <View className="mt-2 rounded-lg bg-slate-50 p-3">
+          <Text className="text-sm text-slate-700">
+            Amazon accepted <Text className="font-bold">{breakdown.official.success}</Text> of {breakdown.official.opportunities} photos.
+          </Text>
+          {breakdown.official.fails.map((f) => (
+            <View key={f.label} className="mt-1 flex-row justify-between">
+              <Text className="text-sm text-slate-700">{f.label}</Text>
+              <Text className="text-sm font-bold text-slate-900">{f.count}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {total === 0 ? (
+        <Text className="mt-1 text-sm text-slate-600">Nothing to work on here this week. 👏</Text>
+      ) : (
+        <>
+          <View className="mt-2 gap-1">
+            {breakdown.byReason.map((r) => (
+              <View key={r.reason} className="flex-row items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                <Text className="flex-1 text-sm text-slate-800">{r.reason}</Text>
+                <Text className="ml-3 text-sm font-bold text-slate-900">{r.count}</Text>
+              </View>
+            ))}
+          </View>
+          <ScrollView className="mt-3" style={{ maxHeight: 180 }} nestedScrollEnabled>
+            {breakdown.incidents.map((i) => (
+              <View key={`${i.date}-${i.trackingId}`} className="border-b border-slate-100 py-2">
+                <Text className="text-sm text-slate-800">
+                  <Text className="font-semibold">{i.date ? shortDay(i.date) : (i.when ?? "")}</Text> · {i.reason}
+                </Text>
+                <Text className="text-xs text-slate-400">{i.trackingId}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </>
+      )}
+      {breakdown.daysWithoutReport.length > 0 && (
+        <Text className="mt-2 text-xs text-slate-400">
+          No Daily Report for {breakdown.daysWithoutReport.map(shortDay).join(", ")}, so those days aren&apos;t shown.
+        </Text>
+      )}
+    </View>
+  );
+}
+
 /**
  * What one metric is, in the only terms this app can honestly offer: the
  * driver's own number, last week's, and what the metric was worth in the score
@@ -703,6 +810,25 @@ function MetricDetail({
   const [coaching, setCoaching] = useState<PerformanceCoaching | null>(null);
   const [coachingLoading, setCoachingLoading] = useState(false);
   const metricKey = spec?.key;
+  const hasBreakdown = metricKey != null && (BREAKDOWN_METRIC_KEYS as readonly string[]).includes(metricKey);
+  // Kept with the metric and week it belongs to, so switching tiles shows the
+  // loading state rather than the last tile's failures.
+  const breakdownKey = week && metricKey ? `${metricKey}|${week.site_id}|${week.year}|${week.week_number}` : null;
+  const [loaded, setLoaded] = useState<{ key: string; value: MetricBreakdown } | null>(null);
+  const breakdown = loaded && loaded.key === breakdownKey ? loaded.value : null;
+
+  // What actually happened that week -- the driver's own failures from the
+  // Amazon Daily Reports. Stored fact, read from the portal; nothing invented.
+  useEffect(() => {
+    if (!metricKey || !week || !hasBreakdown || !breakdownKey) return;
+    let live = true;
+    metricBreakdown(metricKey, week.site_id, week.year, week.week_number).then((result) => {
+      if (live) setLoaded({ key: breakdownKey, value: result.ok ? result.value : { status: "error" } });
+    });
+    return () => {
+      live = false;
+    };
+  }, [metricKey, week, hasBreakdown, breakdownKey]);
 
   useEffect(() => {
     if (!metricKey || !week) return;
@@ -778,6 +904,8 @@ function MetricDetail({
               )}
             </View>
           )}
+
+          {hasBreakdown && <WhatHappened breakdown={breakdown} />}
 
           {coachingLoading && (
             <View className="mt-4 flex-row items-center gap-2">

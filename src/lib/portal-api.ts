@@ -178,6 +178,40 @@ export async function mentorScore(siteId: string, year: number, weekNumber: numb
   return portalGet<MentorScore>(`/api/driver/mentor-score?${params.toString()}`);
 }
 
+/**
+ * The driver's own failures behind one scorecard tile, from the Amazon Daily
+ * Reports for that scorecard week -- each one the date, the reason and the
+ * tracking ID. Only CC, POD, DCR, DSC, CE and LoR have this; the portal answers "none"
+ * for any other metric, or before that week's scorecard is in.
+ */
+export type MetricBreakdown =
+  | {
+      status: "ready";
+      weekStart: string;
+      weekEnd: string;
+      byReason: { reason: string; count: number }[];
+      daysWithoutReport: string[];
+      /** CE: that week's Customer Escalation report isn't in MiDrive yet. */
+      reportMissing?: boolean;
+      /** CE: the week the escalations happened (Amazon reports them ~4 weeks later). */
+      occurredWeek?: number | null;
+      /** POD: Amazon's official totals for the week (POD Quality report), or null before it's in. */
+      official?: { opportunities: number; success: number; fails: { label: string; count: number }[] } | null;
+      /** DSC: the key area to work on first, then the rest, each with what to do about it. */
+      keyAreas?: { key: string; title: string; count: number; advice?: string; what?: string }[] | null;
+      /** date is "" for CE, which only has a week -- `when` says which. */
+      incidents: { date: string; when?: string | null; reason: string; trackingId: string }[];
+    }
+  | { status: "none" }
+  | { status: "error" };
+
+export const BREAKDOWN_METRIC_KEYS = ["cc", "pod", "dcr", "dsc_dpmo", "ce", "lor_dpmo"] as const;
+
+export async function metricBreakdown(metric: string, siteId: string, year: number, weekNumber: number) {
+  const params = new URLSearchParams({ site_id: siteId, year: String(year), week_number: String(weekNumber), metric });
+  return portalGet<MetricBreakdown>(`/api/driver/metric-breakdown?${params.toString()}`);
+}
+
 export type Reading = {
   document_number: string | null;
   expires_on: string | null;
