@@ -690,9 +690,9 @@ const shortDay = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 /**
- * The driver's own failures behind the tile that week, straight from the
- * Amazon Daily Reports: a count per reason, then each one with its date and
- * tracking ID so they can remember the drop. Customer details stay out.
+ * The driver's own failures behind the tile that week, as a summary: a count
+ * per reason, and what to work on. No tracking numbers or customer details --
+ * the point is what to improve, not a list to argue over.
  */
 function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
   if (!breakdown) {
@@ -705,7 +705,8 @@ function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
   }
   if (breakdown.status !== "ready") return null;
 
-  const total = breakdown.incidents.length;
+  // total from the portal; older portal responses only had the list.
+  const total = breakdown.total ?? (breakdown as { incidents?: unknown[] }).incidents?.length ?? 0;
   if (breakdown.reportMissing && total === 0) {
     return (
       <View className="mt-4 rounded-xl border border-slate-200 p-4">
@@ -762,16 +763,6 @@ function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
               </View>
             ))}
           </View>
-          <ScrollView className="mt-3" style={{ maxHeight: 180 }} nestedScrollEnabled>
-            {breakdown.incidents.map((i) => (
-              <View key={`${i.date}-${i.trackingId}`} className="border-b border-slate-100 py-2">
-                <Text className="text-sm text-slate-800">
-                  <Text className="font-semibold">{i.date ? shortDay(i.date) : (i.when ?? "")}</Text> · {i.reason}
-                </Text>
-                <Text className="text-xs text-slate-400">{i.trackingId}</Text>
-              </View>
-            ))}
-          </ScrollView>
         </>
       )}
       {breakdown.daysWithoutReport.length > 0 && (

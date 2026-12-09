@@ -180,8 +180,8 @@ export async function mentorScore(siteId: string, year: number, weekNumber: numb
 
 /**
  * The driver's own failures behind one scorecard tile, from the Amazon Daily
- * Reports for that scorecard week -- each one the date, the reason and the
- * tracking ID. Only CC, POD, DCR, DSC, CE and LoR have this; the portal answers "none"
+ * Reports for that scorecard week, as a summary: how many of each reason, and
+ * what to work on. No tracking numbers or customer details. Only CC, POD, DCR, DSC, CE and LoR have this; the portal answers "none"
  * for any other metric, or before that week's scorecard is in.
  */
 export type MetricBreakdown =
@@ -199,8 +199,8 @@ export type MetricBreakdown =
       official?: { opportunities: number; success: number; fails: { label: string; count: number }[] } | null;
       /** DSC: the key area to work on first, then the rest, each with what to do about it. */
       keyAreas?: { key: string; title: string; count: number; advice?: string; what?: string }[] | null;
-      /** date is "" for CE, which only has a week -- `when` says which. */
-      incidents: { date: string; when?: string | null; reason: string; trackingId: string }[];
+      /** How many fails there were in all (a summary -- the portal never sends the itemised list). */
+      total: number;
     }
   | { status: "none" }
   | { status: "error" };
