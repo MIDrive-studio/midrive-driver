@@ -752,7 +752,9 @@ function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
         </View>
       )}
       {total === 0 ? (
-        <Text className="mt-1 text-sm text-slate-600">Nothing to work on here this week. 👏</Text>
+        <Text className="mt-1 text-sm text-slate-600">
+          {breakdown.noDetail ? "No deep-dive data available for this week." : "Nothing to work on here this week. 👏"}
+        </Text>
       ) : (
         <>
           <View className="mt-2 gap-1">

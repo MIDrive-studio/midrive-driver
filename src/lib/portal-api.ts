@@ -201,6 +201,8 @@ export type MetricBreakdown =
       keyAreas?: { key: string; title: string; count: number; advice?: string; what?: string }[] | null;
       /** How many fails there were in all (a summary -- the portal never sends the itemised list). */
       total: number;
+      /** The score isn't perfect but there's no detail behind it in the reports. */
+      noDetail?: boolean;
     }
   | { status: "none" }
   | { status: "error" };
