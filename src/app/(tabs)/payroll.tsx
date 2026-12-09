@@ -143,62 +143,32 @@ export default function PayrollScreen() {
             <Text className="text-sm text-slate-500">No confirmed payslips yet.</Text>
           </View>
         ) : (
-          payslips.map((payslip) => {
-            const grossEarnings = payslip.gross_pay;
-            const netPayable = payslip.net_pay;
-            return (
-              <View key={payslip.id} className="mb-3 rounded-xl border border-slate-200 bg-white p-5">
-                <View className="flex-row items-start justify-between">
-                  <View>
-                    <Text className="text-sm font-bold text-slate-900">Week {payslip.week}</Text>
-                    <Text className="mt-0.5 text-xs text-slate-500">
-                      {payslip.year} -- {payslip.total_routes} {payslip.total_routes === 1 ? "route" : "routes"}
-                    </Text>
-                  </View>
-                  <View className="flex-row items-center gap-1 rounded-full bg-green-100 px-2.5 py-1">
-                    <Feather name="check-circle" size={10} color="#166534" />
-                    <Text className="text-xs font-semibold text-green-800">Paid</Text>
-                  </View>
-                </View>
-
-                <View className="mt-4 overflow-hidden rounded-lg border border-slate-100">
-                  <View className="flex-row justify-between px-4 py-2.5">
-                    <Text className="text-sm text-slate-600">Gross Earnings</Text>
-                    <Text className="text-sm font-semibold text-slate-900">£{grossEarnings.toFixed(2)}</Text>
-                  </View>
-                  {/* A fee of nothing is not a deduction. Shown flat rather than
-                      as "-£0.00" in red, which reads as money taken off. */}
-                  <View className="flex-row justify-between border-t border-slate-100 px-4 py-2.5">
-                    <Text className={`text-sm ${payslip.admin_fee > 0 ? "text-red-500" : "text-slate-600"}`}>
-                      Admin Fee
-                    </Text>
-                    <Text className={`text-sm font-semibold ${payslip.admin_fee > 0 ? "text-red-600" : "text-slate-900"}`}>
-                      {payslip.admin_fee > 0 ? `-£${payslip.admin_fee.toFixed(2)}` : "£0.00"}
-                    </Text>
-                  </View>
-                  <View className="flex-row justify-between border-t border-slate-100 bg-slate-50 px-4 py-2.5">
-                    <Text className="text-sm font-bold text-slate-900">Final Payable</Text>
-                    <Text className="text-base font-bold text-green-700">£{netPayable.toFixed(2)}</Text>
-                  </View>
-                </View>
-
-                <View className="mt-3 flex-row justify-end">
-                  {payslip.pdf_path ? (
-                    <Pressable
-                      onPress={() => openPayslip(payslip)}
-                      disabled={openingId === payslip.id}
-                      className="flex-row items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2"
-                    >
-                      {openingId === payslip.id ? <ActivityIndicator size="small" color="white" /> : <Feather name="download" size={13} color="white" />}
-                      <Text className="text-xs font-medium text-white">Download Payslip</Text>
-                    </Pressable>
-                  ) : (
-                    <Text className="text-xs text-slate-400">PDF not yet available</Text>
-                  )}
-                </View>
+          // One line per payslip: week, what they were paid, and the PDF.
+          // Gross, admin fee and route count are all on the payslip itself.
+          <View className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            {payslips.map((payslip, i) => (
+              <View
+                key={payslip.id}
+                className={`flex-row items-center px-4 py-3 ${i > 0 ? "border-t border-slate-100" : ""}`}
+              >
+                <Text className="w-20 text-sm font-bold text-slate-900">Week {payslip.week}</Text>
+                <Text className="flex-1 text-base font-bold text-green-700">£{payslip.net_pay.toFixed(2)}</Text>
+                {payslip.pdf_path ? (
+                  <Pressable
+                    onPress={() => openPayslip(payslip)}
+                    disabled={openingId === payslip.id}
+                    accessibilityLabel={`Download week ${payslip.week} payslip`}
+                    className="flex-row items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2"
+                  >
+                    {openingId === payslip.id ? <ActivityIndicator size="small" color="white" /> : <Feather name="download" size={13} color="white" />}
+                    <Text className="text-xs font-medium text-white">Payslip</Text>
+                  </Pressable>
+                ) : (
+                  <Text className="text-xs text-slate-400">PDF not ready</Text>
+                )}
               </View>
-            );
-          })
+            ))}
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
