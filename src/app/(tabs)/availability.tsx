@@ -161,7 +161,7 @@ export default function AvailabilityScreen() {
                     <View className="flex-row items-center gap-1.5">
                       <Feather name="lock" size={12} color="#64748b" />
                       <Text className="text-xs text-slate-500">
-                        Submitted: {submitted === "off" ? "OFF" : "IN"} -- changes are not allowed.
+                        Submitted: {submitted === "off" ? "OFF" : "IN"} -- changes are not allowed here. Contact your manager to make any changes.
                       </Text>
                     </View>
                   ) : (
