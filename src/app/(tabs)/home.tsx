@@ -1,7 +1,9 @@
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useAuth } from "@/lib/auth-context";
+import { useUnreadNotifications } from "@/lib/notifications";
 import { ProfileCompletionCard } from "@/components/profile-completion-card";
 import { ShiftCard } from "@/components/shift-card";
 import { NavTile } from "@/components/nav-tile";
@@ -24,10 +26,13 @@ import { VehicleCheckTile } from "@/components/vehicle-check-tile";
 
 export default function HomeScreen() {
   const { driver, signOut } = useAuth();
+  const router = useRouter();
+  const unread = useUnreadNotifications();
 
   if (!driver) return null;
 
   const firstName = driver.full_name.trim().split(/\s+/)[0];
+  const badge = unread > 9 ? "9+" : String(unread);
 
   return (
     <SafeAreaView className="flex-1 bg-canvas">
@@ -39,6 +44,23 @@ export default function HomeScreen() {
               {firstName}
             </Text>
           </View>
+
+          {/* Notifications: availability requests, scorecards, payslips -- see
+              lib/notifications.ts. The red count is the unread ones. */}
+          <Pressable
+            onPress={() => router.push("/notifications")}
+            accessibilityRole="button"
+            accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            hitSlop={8}
+            className="mr-2 h-11 w-11 items-center justify-center rounded-full bg-surface"
+          >
+            <Feather name="bell" size={18} color="#64748b" />
+            {unread > 0 && (
+              <View className="absolute -right-0.5 -top-0.5 min-w-[18px] items-center rounded-full bg-red-600 px-1">
+                <Text className="text-[10px] font-bold leading-[18px] text-white">{badge}</Text>
+              </View>
+            )}
+          </Pressable>
 
           {/* A quiet icon on a 44px target rather than the one piece of colour
               on the screen. */}
