@@ -90,7 +90,9 @@ export default function PerformanceScreen() {
   const [weeks, setWeeks] = useState<PerformanceWeeklyDriver[]>([]);
   const [siteNames, setSiteNames] = useState<Record<string, string>>({});
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
-  const [bonus, setBonus] = useState<{ earned: number; gross: number } | null>(null);
+  // Scorecard bonus lines (one per week the site earned a bonus and the
+  // driver drove there), reversed bonuses excluded.
+  const [bonusLines, setBonusLines] = useState<{ year: number; week: number; site_id: string; amount: number; potential_amount: number }[] | null>(null);
   const [openMetric, setOpenMetric] = useState<MetricSpec | null>(null);
   const [mentorDetailOpen, setMentorDetailOpen] = useState(false);
 
@@ -106,12 +108,13 @@ export default function PerformanceScreen() {
         .order("year", { ascending: false })
         .order("week_number", { ascending: false })
         .limit(HISTORY_WINDOW),
-      // Bonuses are pay rather than performance, but they answer "did the score
-      // do anything for me", which is the question this screen exists for.
+      // The scorecard bonus is pay rather than performance, but it answers "did
+      // the score do anything for me", which is the question this screen exists for.
       supabase
-        .from("payroll_weekly_driver")
-        .select("additional_amount, gross_pay")
-        .eq("driver_id", driver.id),
+        .from("scorecard_bonus_drivers")
+        .select("year, week, site_id, amount, potential_amount, scorecard_bonuses!inner(reversed_at)")
+        .eq("driver_id", driver.id)
+        .is("scorecard_bonuses.reversed_at", null),
       // Only ever needed to label a week that has a row at more than one
       // site -- the overwhelmingly common case never reads this map at all.
       supabase.from("sites").select("id, name").eq("company_id", driver.company_id),
@@ -132,15 +135,18 @@ export default function PerformanceScreen() {
       setSiteNames(map);
     }
 
-    // A failed pay read is not worth losing the whole screen over. The bonus
-    // card just does not appear, which is also what happens when there is no
-    // bonus -- and the payroll tab is where that failure belongs.
+    // A failed bonus read is not worth losing the whole screen over: the bonus
+    // card just does not appear, as when there has been no bonus yet.
     if (!pay.error) {
-      const rows = (pay.data ?? []) as { additional_amount: number | null; gross_pay: number | null }[];
-      setBonus({
-        earned: rows.reduce((sum, r) => sum + Math.max(0, Number(r.additional_amount) || 0), 0),
-        gross: rows.reduce((sum, r) => sum + (Number(r.gross_pay) || 0), 0),
-      });
+      setBonusLines(
+        ((pay.data ?? []) as { year: number; week: number; site_id: string; amount: number; potential_amount: number }[]).map((r) => ({
+          year: r.year,
+          week: r.week,
+          site_id: r.site_id,
+          amount: Number(r.amount) || 0,
+          potential_amount: Number(r.potential_amount) || 0,
+        }))
+      );
     }
 
     setLoading(false);
@@ -491,21 +497,38 @@ export default function PerformanceScreen() {
             {/* -------------------------------------------------------- */}
             {/* Bonus                                                    */}
             {/* -------------------------------------------------------- */}
-            {bonus && bonus.earned > 0 && (
-              <View className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
-                <Text className="text-xs uppercase tracking-wider text-slate-500">Bonus earned</Text>
-                <View className="mt-2 flex-row items-end justify-between">
-                  <View>
-                    <Text className="text-3xl font-bold text-green-600">£{bonus.earned.toFixed(2)}</Text>
-                    <Text className="mt-1 text-xs text-slate-400">Across every recorded week</Text>
+            {(() => {
+              // This scorecard week's bonus, this year's total since January,
+              // and what Fantastic Plus every bonus week would have paid.
+              const thisYear = new Date().getFullYear();
+              const yearLines = (bonusLines ?? []).filter((l) => l.year === thisYear);
+              if (yearLines.length === 0) return null;
+              const weekLine = (bonusLines ?? []).find((l) => l.year === current.year && l.week === current.week_number && l.site_id === current.site_id);
+              const earned = yearLines.reduce((sum, l) => sum + l.amount, 0);
+              const couldHave = yearLines.reduce((sum, l) => sum + l.potential_amount, 0);
+              return (
+                <View className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+                  <Text className="text-xs uppercase tracking-wider text-slate-500">Scorecard bonus</Text>
+                  <View className="mt-2 flex-row justify-between">
+                    <View className="flex-1">
+                      <Text className="text-xs text-slate-500">Week {current.week_number}</Text>
+                      <Text className={`text-2xl font-bold ${weekLine && weekLine.amount > 0 ? "text-green-600" : "text-slate-400"}`}>
+                        £{(weekLine?.amount ?? 0).toFixed(2)}
+                      </Text>
+                    </View>
+                    <View className="flex-1 items-end">
+                      <Text className="text-xs text-slate-500">{thisYear} so far</Text>
+                      <Text className="text-2xl font-bold text-green-600">£{earned.toFixed(2)}</Text>
+                    </View>
                   </View>
-                  <View className="items-end">
-                    <Text className="text-xs text-slate-500">Total gross pay</Text>
-                    <Text className="text-lg font-bold text-slate-700">£{bonus.gross.toFixed(2)}</Text>
-                  </View>
+                  {couldHave - earned >= 0.01 && (
+                    <Text className="mt-3 text-xs text-slate-500">
+                      Fantastic Plus every bonus week would have paid <Text className="font-bold text-slate-700">£{couldHave.toFixed(2)}</Text> this year.
+                    </Text>
+                  )}
                 </View>
-              </View>
-            )}
+              );
+            })()}
 
             {/* Only appears when this week's safety data actually came from
                 Mentor -- never shown for a Netradyne/mixed/unknown week, and
