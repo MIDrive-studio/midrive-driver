@@ -91,7 +91,9 @@ export type MetricSpec = {
   unit: "percent" | "dpmo" | "count";
 };
 
-// The six the office shows a driver, in the order they appear on the screen.
+// The metrics the office shows a driver, in the order they appear on the
+// screen -- every scorecard metric that carries points (LoR, CE and CDF added
+// Dec 2026; they were scored but never shown).
 // dcr and psb are labelled the way the office labels them, which is not what
 // the acronyms stand for -- that is deliberate and it is their wording.
 export const DRIVER_METRICS: MetricSpec[] = [
@@ -100,6 +102,9 @@ export const DRIVER_METRICS: MetricSpec[] = [
   { key: "cc", label: "Call Compliance", lowerIsBetter: false, unit: "percent" },
   { key: "psb", label: "Pickup Missed", lowerIsBetter: true, unit: "count" },
   { key: "dsc_dpmo", label: "DSC / Concessions", lowerIsBetter: true, unit: "dpmo" },
+  { key: "lor_dpmo", label: "Lost on Road (LoR)", lowerIsBetter: true, unit: "dpmo" },
+  { key: "ce", label: "Customer Escalations (CE)", lowerIsBetter: true, unit: "count" },
+  { key: "cdf_dpmo", label: "Customer Feedback (CDF)", lowerIsBetter: true, unit: "dpmo" },
   { key: "delivered", label: "Delivered", lowerIsBetter: false, unit: "count" },
 ];
 
