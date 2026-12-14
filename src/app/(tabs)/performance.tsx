@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
+import { useMarkReadOnFocus } from "@/lib/notifications";
 import { ScoreTrend } from "@/components/score-trend";
 import {
   performanceCoaching,
@@ -83,6 +84,7 @@ function formatMetric(value: number | null | undefined, spec: MetricSpec): strin
 }
 
 export default function PerformanceScreen() {
+  useMarkReadOnFocus("scorecard");
   const { driver } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

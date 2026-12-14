@@ -4,10 +4,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { functionErrorMessage } from "@/lib/function-error";
 import { supabase } from "@/lib/supabase";
+import { useMarkReadOnFocus } from "@/lib/notifications";
 import { dateWindow, formatDayLabel } from "@/lib/dates";
 import type { AvailabilityStatusResponse, AvailabilitySubmitResponse, AvailabilitySubmission, SubmissionInput } from "@/types/availability";
 
 export default function AvailabilityScreen() {
+  useMarkReadOnFocus("availability_request");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);

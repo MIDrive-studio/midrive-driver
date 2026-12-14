@@ -72,3 +72,22 @@ export function useUnreadNotifications(): number {
 
   return unread;
 }
+
+/**
+ * Opening the tab a notification is about counts as reading it: a driver who
+ * goes straight to Availability after a request shouldn't still find it
+ * unread under the bell. Called at the top of each of those tabs.
+ */
+export function useMarkReadOnFocus(type: "availability_request" | "payslip" | "scorecard"): void {
+  useFocusEffect(
+    useCallback(() => {
+      // A query only runs once awaited -- .then() sends it.
+      supabase
+        .from("driver_notifications")
+        .update({ read_at: new Date().toISOString() })
+        .eq("type", type)
+        .is("read_at", null)
+        .then(() => {});
+    }, [type])
+  );
+}

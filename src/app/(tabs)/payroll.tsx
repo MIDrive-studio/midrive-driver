@@ -5,10 +5,12 @@ import { Feather } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
+import { useMarkReadOnFocus } from "@/lib/notifications";
 import { todayISODate, weekOf, weekRangeLabel, startOfWeek, addDays } from "@/lib/dates";
 import type { DriverPayslip, PayrollWeeklyDriver } from "@/types/payroll";
 
 export default function PayrollScreen() {
+  useMarkReadOnFocus("payslip");
   const { driver } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
