@@ -2,6 +2,7 @@ import "react-native-url-polyfill/auto";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
+import { configureErrorReporting, reportingFetch } from "./error-report";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
@@ -17,7 +18,11 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     persistSession: true,
     detectSessionInUrl: false,
   },
+  // Reports failed database and storage requests -- see error-report.ts.
+  global: { fetch: reportingFetch },
 });
+
+configureErrorReporting(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
 
 // Supabase's own recommendation for React Native: the auto-refresh timer
 // keeps running even while the app is backgrounded or the phone is locked,

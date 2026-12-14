@@ -13,12 +13,17 @@ import { OutstandingDocumentsProvider, useOutstandingDocuments } from "@/lib/out
 import { InspectionSyncProvider } from "@/lib/inspection-sync";
 import { registerForPushNotificationsAsync } from "@/lib/push-notifications";
 import { holdUpright } from "@/lib/orientation";
+import { installErrorReporting, setErrorReportPage } from "@/lib/error-report";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const { loading, sessionError, isSignedIn, driver, driverError, reloadDriver, signOut } = useAuth();
   const segments = useSegments();
+  // Which screen an error report came from.
+  useEffect(() => {
+    setErrorReportPage(`/${segments.join("/")}`);
+  }, [segments]);
   const router = useRouter();
   const [splashHidden, setSplashHidden] = useState(false);
   const lastSent = useRef<string | null>(null);
@@ -205,6 +210,9 @@ function RootNavigator() {
 // Upright everywhere but the van camera -- see lib/orientation.ts. Called
 // here, once, as the app loads, so no screen ever opens sideways by accident.
 holdUpright();
+
+// Error alerts -- see lib/error-report.ts. Once, as the app loads.
+installErrorReporting();
 
 export default function RootLayout() {
   // SafeAreaProvider is what makes useSafeAreaInsets() return real numbers.
