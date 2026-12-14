@@ -46,8 +46,14 @@ export type AvailabilityState =
 /**
  * What the driver is being asked, and how much of it they have done.
  *
- * Submissions are matched to the request by id, so an answer to an older one
- * cannot stand in for this one.
+ * A day counts as answered when the driver has a live answer for that date --
+ * whichever request it was given against. Matching by request id instead (as
+ * this did until Dec 2026) broke when the office sent a second version of a
+ * request for the same dates: the driver's answers belonged to version 1, so
+ * version 2 read as "7 days to answer" -- yet those days were locked as
+ * already submitted, so there was nothing they could do. An answer to an
+ * older request for different dates still can't count: only the dates this
+ * request asks about are looked at, and a driver has one live answer per day.
  */
 export function availabilityState(
   activeRequest: AvailabilityRequest | null | undefined,
@@ -58,11 +64,8 @@ export function availabilityState(
   const wanted = datesInRequest(activeRequest);
   if (wanted.length === 0) return { kind: "none" };
 
-  const answered = new Set(
-    (mySubmissions ?? [])
-      .filter((s) => s.request_id === activeRequest.id)
-      .map((s) => s.date)
-  );
+  // availability-status returns only live (not archived) answers.
+  const answered = new Set((mySubmissions ?? []).map((s) => s.date));
 
   // Only the days this request actually asks about. A stray submission for a
   // date outside the range must not count towards finishing it.
