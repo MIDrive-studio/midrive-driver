@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
 import { useMarkReadOnFocus } from "@/lib/notifications";
 import { ScoreTrend } from "@/components/score-trend";
+import { EscalationsCard } from "@/components/escalations-card";
 import {
   performanceCoaching,
   type PerformanceCoaching,
@@ -297,6 +298,8 @@ export default function PerformanceScreen() {
       >
         <Text className="text-2xl font-bold text-slate-900">My Performance</Text>
         {driver?.full_name ? <Text className="mb-4 text-sm text-slate-500">{driver.full_name}</Text> : <View className="mb-4" />}
+
+        <EscalationsCard />
 
         {!current ? (
           <View className="mt-2 items-center rounded-xl border border-slate-200 bg-white py-12">

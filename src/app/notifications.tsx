@@ -14,6 +14,7 @@ const ICONS: Record<string, keyof typeof Feather.glyphMap> = {
   availability_request: "calendar",
   payslip: "credit-card",
   scorecard: "bar-chart-2",
+  escalation: "message-square",
 };
 
 function when(iso: string): string {

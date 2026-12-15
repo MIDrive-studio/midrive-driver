@@ -114,7 +114,9 @@ function RootNavigator() {
             ? "/(tabs)/payroll"
             : type === "scorecard"
               ? "/(tabs)/performance"
-              : "/(tabs)/home";
+              : type === "escalation"
+                ? "/escalations"
+                : "/(tabs)/home";
       router.replace(tab);
     };
 

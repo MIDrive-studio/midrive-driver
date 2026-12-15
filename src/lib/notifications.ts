@@ -19,10 +19,12 @@ export type DriverNotification = {
 };
 
 /** Which tab a notification is about -- the same mapping as tapping a push (_layout.tsx). */
-export function notificationTab(type: string): "/(tabs)/availability" | "/(tabs)/payroll" | "/(tabs)/performance" | "/(tabs)/home" {
+export function notificationTab(type: string): "/(tabs)/availability" | "/(tabs)/payroll" | "/(tabs)/performance" | "/(tabs)/home" | "/escalations" {
   if (type === "availability_request") return "/(tabs)/availability";
   if (type === "payslip") return "/(tabs)/payroll";
   if (type === "scorecard") return "/(tabs)/performance";
+  // Customer escalations have their own screen; see escalations.tsx.
+  if (type === "escalation") return "/escalations";
   return "/(tabs)/home";
 }
 
@@ -78,7 +80,7 @@ export function useUnreadNotifications(): number {
  * goes straight to Availability after a request shouldn't still find it
  * unread under the bell. Called at the top of each of those tabs.
  */
-export function useMarkReadOnFocus(type: "availability_request" | "payslip" | "scorecard"): void {
+export function useMarkReadOnFocus(type: "availability_request" | "payslip" | "scorecard" | "escalation"): void {
   useFocusEffect(
     useCallback(() => {
       // A query only runs once awaited -- .then() sends it.
