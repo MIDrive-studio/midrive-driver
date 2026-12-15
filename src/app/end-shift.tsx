@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { currentShiftContext, endShift } from "@/lib/location";
 import { MAX_DAMAGE_PHOTOS, pickDamagePhotos, submitDamageReport } from "@/lib/damage-report";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // The one question End Shift now asks before it actually ends anything: is
 // there new damage on the van. No is the common case and stays one tap away.
@@ -147,7 +148,7 @@ export default function EndShiftScreen() {
         <Text className="text-lg font-bold text-ink">New damage</Text>
       </View>
 
-      <ScrollView contentContainerClassName="px-5 pb-8 pt-2">
+      <KeyboardAwareScrollView contentContainerClassName="px-5 pb-8 pt-2">
         <Text className="mb-3 text-sm text-ink-muted">Add as many photos as you need, then describe what happened.</Text>
 
         <View className="flex-row flex-wrap gap-2">
@@ -213,7 +214,7 @@ export default function EndShiftScreen() {
           {busy ? <ActivityIndicator color="#ffffff" /> : <Feather name="send" size={18} color="#ffffff" />}
           <Text className="text-base font-bold text-white">{busy ? "Sending…" : "Submit and end shift"}</Text>
         </Pressable>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

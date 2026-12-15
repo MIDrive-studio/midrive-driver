@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { leaveStep } from "@/lib/go-back";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // The personal details onboarding asks for.
 //
@@ -202,8 +203,7 @@ export default function PersonalStep() {
 
           The generous bottom padding is the other half: resizing only helps if
           there is somewhere for the last field to scroll to. */}
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
           <Text className="mb-5 text-sm text-ink-subtle">
             {driver?.full_name ? `We have you as ${driver.full_name}. ` : ""}
             Ask the office if your name needs changing.
@@ -268,8 +268,7 @@ export default function PersonalStep() {
             {saving ? <ActivityIndicator size="small" color="#ffffff" /> : null}
             <Text className="text-base font-semibold text-white">{saving ? "Saving..." : "Save"}</Text>
           </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

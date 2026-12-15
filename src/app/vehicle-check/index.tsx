@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -20,6 +20,7 @@ import { queuedPhotosFor } from "@/lib/inspection-sync";
 import { useVehicleCheck } from "@/lib/vehicle-check-context";
 import { VanOutline } from "@/components/van-outline";
 import type { VehicleCheckContext } from "@/types/inspection";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // The hub for the day's vehicle checks.
 //
@@ -193,7 +194,7 @@ export default function VehicleCheckStart() {
         <Text className="text-xl font-bold text-ink">Vehicle check</Text>
       </View>
 
-      <ScrollView contentContainerClassName="px-5 pb-10 pt-2">
+      <KeyboardAwareScrollView contentContainerClassName="px-5 pb-10 pt-2">
         {error && (
           <View className="mb-4 rounded-xl border border-bad-line bg-bad-surface px-4 py-3">
             <Text className="text-sm text-bad-strong">{error}</Text>
@@ -484,7 +485,7 @@ export default function VehicleCheckStart() {
             </View>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

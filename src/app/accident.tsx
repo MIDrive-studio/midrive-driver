@@ -5,10 +5,8 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -25,6 +23,7 @@ import { useAuth } from "@/lib/auth-context";
 import { LocationPicker } from "@/components/location-picker";
 import { useWorkingSite } from "@/lib/working-site";
 import type { AccidentDraft, AccidentStep, EvidenceItem } from "@/types/accident";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Reporting an accident, as a sequence of small questions rather than one long
 // form. Someone doing this at the roadside is not in a state to work down forty
@@ -385,8 +384,7 @@ export default function AccidentScreen() {
         </View>
       )}
 
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView className="flex-1 px-4 py-5" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView className="flex-1 px-4 py-5" keyboardShouldPersistTaps="handled">
           {error && (
             <View className="mb-4 rounded-lg bg-red-50 px-3 py-2">
               <Text className="text-sm text-red-700">{error}</Text>
@@ -808,8 +806,7 @@ export default function AccidentScreen() {
               )}
             </>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

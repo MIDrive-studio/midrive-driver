@@ -3,9 +3,7 @@ import { leaveStep } from "@/lib/go-back";
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -22,6 +20,7 @@ import { readDocumentPhoto, type Reading } from "@/lib/portal-api";
 import { nextStep } from "@/lib/next-step";
 import { pickPhoto, prepareForReading, sendDocument, type PickedPhoto, type UploadKind } from "@/lib/document-upload";
 import type { OnboardingState } from "@/types/onboarding";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Sending a licence or a right to work.
 //
@@ -371,8 +370,7 @@ export default function DocumentStep() {
         <Text className="text-lg font-bold text-ink">{copy.title}</Text>
       </View>
 
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
           {loading ? (
             <ActivityIndicator size="small" color="#1f5089" className="mt-6" />
           ) : (
@@ -595,8 +593,7 @@ export default function DocumentStep() {
               ) : null}
             </>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

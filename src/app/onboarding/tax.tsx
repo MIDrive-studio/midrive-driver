@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { leaveStep } from "@/lib/go-back";
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Tax, as far as onboarding needs it.
 //
@@ -95,8 +96,7 @@ export default function TaxStep() {
         <Text className="text-lg font-bold text-ink">Tax details</Text>
       </View>
 
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
           <Text className="mb-5 text-sm text-ink-muted">
             You work self-employed, so HMRC needs a Unique Taxpayer Reference for you. You do not need it to start,
             and you can be paid without it &mdash; but apply as soon as you can.
@@ -188,8 +188,7 @@ export default function TaxStep() {
             {saving ? <ActivityIndicator size="small" color="#ffffff" /> : null}
             <Text className="text-base font-semibold text-white">{saving ? "Saving..." : "Save tax details"}</Text>
           </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

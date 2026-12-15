@@ -2,11 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -20,6 +18,7 @@ import { useWorkingSite } from "@/lib/working-site";
 import { FuelCardReveal } from "@/components/fuel-card-reveal";
 import { FuelStationList, IN_RANGE_METRES, withDistance } from "@/components/fuel-station-list";
 import type { AllocatedCard, Allocation, FuelStationWithDistance, FuelStep, MileageCheck } from "@/types/fuel";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Getting a fuel card, as a sequence of checks rather than a button.
 //
@@ -324,8 +323,7 @@ export default function FuelScreen() {
         </View>
       )}
 
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView
+      <KeyboardAwareScrollView
           className="flex-1 px-4 py-4"
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -532,8 +530,7 @@ export default function FuelScreen() {
               </Pressable>
             </View>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

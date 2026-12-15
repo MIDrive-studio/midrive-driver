@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { leaveStep } from "@/lib/go-back";
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Where the driver gets paid.
 //
@@ -133,8 +134,7 @@ export default function BankStep() {
       {/* "padding" on both platforms. The same finding as the other onboarding
           forms: nothing resizes on this device with the keyboard up, so without
           this the last field sits behind it. */}
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
           <Text className="mb-5 text-sm text-ink-muted">
             Where your pay goes. It must be an account in your own name &mdash; payroll cannot pay a third party.
           </Text>
@@ -181,8 +181,7 @@ export default function BankStep() {
           <Text className="mt-3 text-xs text-ink-subtle">
             Only the office payroll team can see these. You can change them later from your profile.
           </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

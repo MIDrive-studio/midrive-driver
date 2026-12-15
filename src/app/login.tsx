@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, TextInput, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { supabase } from "@/lib/supabase";
@@ -45,7 +45,7 @@ export default function LoginScreen() {
           <Text className="mt-1 text-sm text-slate-400">Sign in to your driver account</Text>
         </View>
 
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView behavior="padding">
           <View className="rounded-2xl bg-white p-6 shadow-2xl">
             {error && (
               <View className="mb-4 rounded-lg bg-red-50 px-4 py-3">

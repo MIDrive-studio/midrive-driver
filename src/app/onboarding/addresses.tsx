@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { leaveStep } from "@/lib/go-back";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { addressCover, monthYear, shortDate, type AddressLine } from "@/lib/address-cover";
 import { lookupPostcode, searchAddresses, type PickableAddress } from "@/lib/portal-api";
 import { formatAsTyped, isComplete } from "@/lib/postcode";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Seven years of addresses, with no gaps.
 //
@@ -371,8 +372,7 @@ export default function AddressesStep() {
 
           The generous bottom padding is the other half: resizing only helps if
           there is somewhere for the last field to scroll to. */}
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerClassName="px-5 pb-24" keyboardShouldPersistTaps="handled">
           <View
             className={`mb-5 rounded-xl border px-4 py-3 ${
               cover.covered ? "border-ok-line bg-ok-surface" : "border-warn-line bg-warn-surface"
@@ -550,8 +550,7 @@ export default function AddressesStep() {
               <Text className="text-base font-semibold text-white">Done</Text>
             </Pressable>
           ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

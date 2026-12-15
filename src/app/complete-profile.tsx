@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
 import type { DriverProfileUpdate } from "@/types/driver";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Plain strings for every text field -- always initialized to "" and only
 // converted to `string | null` (DriverProfileUpdate's shape) at submit time.
@@ -213,8 +214,7 @@ export default function CompleteProfileScreen() {
           form had not moved a pixel and the focused field was entirely behind
           it. "padding" on Android as well as iOS, because nothing here resizes
           the window, so nothing but this moves the content. */}
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView contentContainerClassName="px-6 pb-24 pt-6" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerClassName="px-6 pb-24 pt-6" keyboardShouldPersistTaps="handled">
           {!onboarding && (
             <Pressable
               onPress={() => router.replace("/(tabs)/home")}
@@ -286,8 +286,7 @@ export default function CompleteProfileScreen() {
           >
             {submitting ? <ActivityIndicator color="white" /> : <Text className="font-semibold text-white">Save & Continue</Text>}
           </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -13,6 +13,7 @@ import {
   type Escalation,
   type EscalationFile,
 } from "@/lib/escalations";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // One customer escalation: what the customer said, anything the office
 // attached (usually the POD photo), and the driver's side -- a few tick-box
@@ -110,8 +111,7 @@ export default function EscalationScreen() {
   return (
     <SafeAreaView className="flex-1 bg-canvas">
       {header}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="p-4 pb-12" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerClassName="p-4 pb-12" keyboardShouldPersistTaps="handled">
           {row.status === "removed" && (
             <View className="mb-4 rounded-xl bg-emerald-50 p-4">
               <Text className="font-semibold text-emerald-800">Removed — this won&apos;t count against you</Text>
@@ -254,8 +254,7 @@ export default function EscalationScreen() {
               <Text className="mt-2 text-sm text-slate-500">No answer was given.</Text>
             )}
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -2,11 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { leaveStep } from "@/lib/go-back";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
-  ScrollView,
   Text,
   View,
 } from "react-native";
@@ -18,6 +16,7 @@ import { DocumentPages } from "@/components/document-pages";
 import { SignaturePad } from "@/components/signature-pad";
 import { FollowUpForm, isShown, type FollowUp } from "@/components/follow-up-form";
 import { documentAction, readDocument, type DocumentContent } from "@/lib/portal-api";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 
 // Reading a document and signing it.
 //
@@ -318,8 +317,7 @@ export default function SignStep() {
         </Text>
       </View>
 
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView
+      <KeyboardAwareScrollView
           contentContainerClassName="px-5 pb-8 pt-4"
           onScroll={handleScroll}
           // Also on the way out of a scroll, not only during one.
@@ -459,8 +457,7 @@ export default function SignStep() {
               <Text className="text-sm text-bad-strong">{error}</Text>
             </View>
           ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
