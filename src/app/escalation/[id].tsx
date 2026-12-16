@@ -129,11 +129,6 @@ export default function EscalationScreen() {
               <Text className="text-sm text-marine-800">The office has appealed this to Amazon using your answer. You&apos;ll be told the result.</Text>
             </View>
           )}
-          {!row.disputable && (
-            <View className="mb-4 rounded-xl bg-slate-100 p-4">
-              <Text className="text-sm text-slate-700">Amazon didn&apos;t count this one on the team&apos;s scorecard, but it&apos;s still a customer complaint about your delivery. Please give your side — it helps make sure it doesn&apos;t happen again.</Text>
-            </View>
-          )}
 
           <View className="rounded-xl border border-slate-200 bg-white p-4">
             <Text className="text-base font-semibold text-slate-900">{row.defect ?? "Customer feedback"}</Text>
