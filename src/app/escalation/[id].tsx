@@ -131,7 +131,7 @@ export default function EscalationScreen() {
           )}
           {!row.disputable && (
             <View className="mb-4 rounded-xl bg-slate-100 p-4">
-              <Text className="text-sm text-slate-700">Amazon says this one won&apos;t count against you this time — it&apos;s for your information, to help avoid it happening again.</Text>
+              <Text className="text-sm text-slate-700">Amazon didn&apos;t count this one on the team&apos;s scorecard, but it&apos;s still a customer complaint about your delivery. Please give your side — it helps make sure it doesn&apos;t happen again.</Text>
             </View>
           )}
 
