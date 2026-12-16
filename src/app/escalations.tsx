@@ -5,6 +5,7 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useMarkReadOnFocus } from "@/lib/notifications";
 import { loadEscalations, needsAnswer, type Escalation } from "@/lib/escalations";
+import { EscalationRecord } from "@/components/escalation-record";
 
 // The driver's customer escalations, newest first; those still waiting for
 // their side are marked. Escalation notifications open here (see _layout.tsx
@@ -73,9 +74,12 @@ export default function EscalationsScreen() {
             />
           }
           ListHeaderComponent={
+            <>
+            <EscalationRecord />
             <Text className="mb-3 text-sm text-slate-500">
               When a customer complains to Amazon about a delivery, it comes here. Tell us your side — the office uses it to challenge the complaint with Amazon.
             </Text>
+            </>
           }
           ListEmptyComponent={
             <View className="items-center py-16">
