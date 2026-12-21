@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { useMarkReadOnFocus } from "@/lib/notifications";
 import { todayISODate, weekOf, weekRangeLabel, startOfWeek, addDays } from "@/lib/dates";
 import type { DriverPayslip, PayrollWeeklyDriver } from "@/types/payroll";
+import { isPaid, paydayLabel } from "@/lib/payday";
 
 export default function PayrollScreen() {
   useMarkReadOnFocus("payslip");
@@ -154,7 +155,13 @@ export default function PayrollScreen() {
                 className={`flex-row items-center px-4 py-3 ${i > 0 ? "border-t border-slate-100" : ""}`}
               >
                 <Text className="w-20 text-sm font-bold text-slate-900">Week {payslip.week}</Text>
-                <Text className="flex-1 text-base font-bold text-green-700">£{payslip.net_pay.toFixed(2)}</Text>
+                <View className="flex-1">
+                  <Text className="text-base font-bold text-green-700">£{payslip.net_pay.toFixed(2)}</Text>
+                  {/* Paid on the Friday 13 days after the week ends. */}
+                  <Text className={`text-xs ${isPaid(payslip.year, payslip.week) ? "text-slate-500" : "font-medium text-amber-700"}`}>
+                    {isPaid(payslip.year, payslip.week) ? `Paid ${paydayLabel(payslip.year, payslip.week)}` : `To be paid ${paydayLabel(payslip.year, payslip.week)}`}
+                  </Text>
+                </View>
                 {payslip.pdf_path ? (
                   <Pressable
                     onPress={() => openPayslip(payslip)}
