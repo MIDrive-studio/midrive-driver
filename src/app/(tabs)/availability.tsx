@@ -8,6 +8,7 @@ import { useMarkReadOnFocus } from "@/lib/notifications";
 import { dateWindow, formatDayLabel, todayISODate } from "@/lib/dates";
 import { portalGet, portalPost } from "@/lib/portal-api";
 import { canRequestChange, changeCutoffLabel } from "@/lib/changeWindow";
+import HolidayRequestSection, { type HolidayRequest } from "@/components/holiday-request";
 
 // A change to a submitted day (22 Dec 2026): asked for here, decided by the
 // site's admin on the Rota (portal /api/driver/availability-change).
@@ -36,6 +37,16 @@ export default function AvailabilityScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [changes, setChanges] = useState<ChangeRequest[]>([]);
   const [changeBusy, setChangeBusy] = useState<string | null>(null);
+  const [holidays, setHolidays] = useState<HolidayRequest[]>([]);
+
+  const loadHolidays = useCallback(async () => {
+    const result = await portalGet<{ requests: HolidayRequest[] }>("/api/driver/holiday-requests");
+    if (result.ok) setHolidays(result.value.requests ?? []);
+  }, []);
+
+  // A day inside a booked holiday: shown as "On holiday", with no change button.
+  const onHoliday = (date: string) =>
+    holidays.some((h) => h.status === "approved" && date >= (h.approved_start ?? h.start_date) && date <= (h.approved_end ?? h.end_date));
 
   const loadChanges = useCallback(async () => {
     const result = await portalGet<{ requests: ChangeRequest[] }>("/api/driver/availability-change");
@@ -74,6 +85,14 @@ export default function AvailabilityScreen() {
     const waiting = mine.find((c) => c.status === "pending");
     const lastDecided = mine.find((c) => c.status === "approved" || c.status === "rejected");
     const to = submitted === "in" ? "off" : "in";
+    if (onHoliday(date)) {
+      return (
+        <View className="flex-row items-center gap-1.5">
+          <Feather name="sun" size={12} color="#0284c7" />
+          <Text className="text-xs font-semibold text-sky-700">On holiday -- booked by your manager.</Text>
+        </View>
+      );
+    }
     return (
       <View className="gap-1.5">
         <View className="flex-row items-center gap-1.5">
@@ -140,7 +159,8 @@ export default function AvailabilityScreen() {
   useEffect(() => {
     load();
     loadChanges();
-  }, [load, loadChanges]);
+    loadHolidays();
+  }, [load, loadChanges, loadHolidays]);
 
   // Days already submitted from today on that aren't in the open request --
   // still shown, so a change can be asked for after the request has closed.
@@ -196,7 +216,7 @@ export default function AvailabilityScreen() {
     <SafeAreaView className="flex-1 bg-slate-50">
       <ScrollView
         contentContainerClassName="px-6 py-6"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); loadChanges(); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); loadChanges(); loadHolidays(); }} />}
       >
         <Text className="mb-1 text-2xl font-bold text-slate-900">Availability</Text>
 
@@ -320,6 +340,14 @@ export default function AvailabilityScreen() {
               </Pressable>
             )}
           </>
+        )}
+        {!loadError && (
+          <HolidayRequestSection
+            requests={holidays}
+            onChanged={async () => {
+              await Promise.all([loadHolidays(), load()]);
+            }}
+          />
         )}
       </ScrollView>
     </SafeAreaView>
