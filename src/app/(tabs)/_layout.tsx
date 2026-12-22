@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePendingAvailability } from "@/lib/availability-pending";
+import { useActivityPing } from "@/lib/activity-ping";
 
 export default function TabsLayout() {
   // The bar was 60px tall with 8px of bottom padding, both fixed, which put it
@@ -19,6 +20,9 @@ export default function TabsLayout() {
   // somebody else is waiting on, and it was findable only by opening the screen
   // and reading it. The badge carries it to wherever they are.
   const pending = usePendingAvailability();
+
+  // Records "opened the app" for Driver Activity in the office (22 Dec 2026).
+  useActivityPing();
 
   return (
     <Tabs

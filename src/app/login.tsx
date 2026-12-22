@@ -3,6 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, TextInput, Vi
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { supabase } from "@/lib/supabase";
+import { pingActivity } from "@/lib/activity-ping";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -30,6 +31,9 @@ export default function LoginScreen() {
 
     if (signInError) {
       setError(signInError.message === "Invalid login credentials" ? "Incorrect email or password." : signInError.message);
+    } else {
+      // For Driver Activity in the office (22 Dec 2026).
+      pingActivity("signed_in");
     }
     // On success, the root layout's redirect effect takes over.
   }
