@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Platform, Pressable, Text, TextInput, View } from "react-native";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import { Pressable, Text, TextInput, View } from "react-native";
+import RangeCalendar from "@/components/range-calendar";
 import { Feather } from "@expo/vector-icons";
 import { portalPost } from "@/lib/portal-api";
 import { todayISODate } from "@/lib/dates";
@@ -27,6 +27,7 @@ const fromIso = (s: string) => {
   return new Date(y, m - 1, d, 12);
 };
 const day = (s: string) => fromIso(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const nights = (a: string, b: string) => Math.round((fromIso(b).getTime() - fromIso(a).getTime()) / 86400000) + 1;
 const tomorrowIso = () => {
   const d = fromIso(todayISODate());
   d.setDate(d.getDate() + 1);
@@ -36,10 +37,10 @@ const tomorrowIso = () => {
 export default function HolidayRequestSection({ requests, onChanged }: { requests: HolidayRequest[]; onChanged: () => Promise<void> }) {
   const tomorrow = tomorrowIso();
   const [open, setOpen] = useState(false);
-  const [start, setStart] = useState(tomorrow);
-  const [end, setEnd] = useState(tomorrow);
+  // Picked on one calendar: first tap the first day, then the last.
+  const [start, setStart] = useState<string | null>(null);
+  const [end, setEnd] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [picking, setPicking] = useState<"start" | "end" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,34 +75,21 @@ export default function HolidayRequestSection({ requests, onChanged }: { request
 
       {open && (
         <View className="mb-3 gap-3 rounded-lg border border-slate-200 bg-white p-4">
-          <View className="flex-row gap-3">
-            {(["start", "end"] as const).map((which) => (
-              <View key={which} className="flex-1">
-                <Text className="mb-1 text-xs font-medium text-slate-500">{which === "start" ? "First day" : "Last day"}</Text>
-                <Pressable onPress={() => setPicking(which)} className="rounded-lg border border-slate-300 px-3 py-2.5">
-                  <Text className="text-sm text-slate-900">{day(which === "start" ? start : end)}</Text>
-                </Pressable>
-              </View>
-            ))}
-          </View>
-          {picking && (
-            <DateTimePicker
-              value={fromIso(picking === "start" ? start : end)}
-              mode="date"
-              minimumDate={fromIso(picking === "start" ? tomorrow : start)}
-              onChange={(event, selected) => {
-                const which = picking;
-                if (Platform.OS !== "ios" || event.type !== "set") setPicking(null);
-                if (!selected || event.type === "dismissed") return;
-                const v = iso(selected);
-                if (which === "start") {
-                  setStart(v);
-                  if (end < v) setEnd(v);
-                } else setEnd(v);
-                if (Platform.OS === "ios") setPicking(null);
-              }}
-            />
-          )}
+          <RangeCalendar
+            start={start}
+            end={end}
+            minDate={tomorrow}
+            onChange={(s1, e1) => {
+              setStart(s1);
+              setEnd(e1);
+            }}
+          />
+          {start ? (
+            <Text className="text-center text-sm font-semibold text-slate-900">
+              {day(start)}
+              {end && end !== start ? ` – ${day(end)}` : ""} · {nights(start, end ?? start)} day{nights(start, end ?? start) === 1 ? "" : "s"}
+            </Text>
+          ) : null}
           <View>
             <Text className="mb-1 text-xs font-medium text-slate-500">Note for your manager (optional)</Text>
             <TextInput value={note} onChangeText={setNote} multiline maxLength={500} className="min-h-[60px] rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900" />
@@ -113,12 +101,14 @@ export default function HolidayRequestSection({ requests, onChanged }: { request
             </Pressable>
             <Pressable
               onPress={async () => {
-                if (await post({ start, end, note })) {
+                if (await post({ start, end: end ?? start, note })) {
                   setOpen(false);
                   setNote("");
+                  setStart(null);
+                  setEnd(null);
                 }
               }}
-              disabled={busy || end < start}
+              disabled={busy || !start}
               className="rounded-lg bg-slate-900 px-4 py-2 disabled:opacity-40"
             >
               <Text className="text-sm font-semibold text-white">{busy ? "Sending..." : "Send request"}</Text>

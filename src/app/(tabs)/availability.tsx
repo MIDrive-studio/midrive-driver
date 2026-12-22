@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, RefreshControl, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { functionErrorMessage } from "@/lib/function-error";
@@ -9,6 +10,7 @@ import { dateWindow, formatDayLabel, todayISODate } from "@/lib/dates";
 import { portalGet, portalPost } from "@/lib/portal-api";
 import { canRequestChange, changeCutoffLabel } from "@/lib/changeWindow";
 import HolidayRequestSection, { type HolidayRequest } from "@/components/holiday-request";
+import type { AvailabilityStatusResponse, AvailabilitySubmitResponse, AvailabilitySubmission, SubmissionInput } from "@/types/availability";
 
 // A change to a submitted day (22 Dec 2026): asked for here, decided by the
 // site's admin on the Rota (portal /api/driver/availability-change).
@@ -21,7 +23,6 @@ type ChangeRequest = {
   decision_note: string | null;
 };
 const word = (s: string) => (s === "off" ? "OFF" : "IN");
-import type { AvailabilityStatusResponse, AvailabilitySubmitResponse, AvailabilitySubmission, SubmissionInput } from "@/types/availability";
 
 export default function AvailabilityScreen() {
   useMarkReadOnFocus("availability_request");
@@ -157,9 +158,10 @@ export default function AvailabilityScreen() {
   }, []);
 
   useEffect(() => {
-    load();
-    loadChanges();
-    loadHolidays();
+    async function run() {
+      await Promise.all([load(), loadChanges(), loadHolidays()]);
+    }
+    run();
   }, [load, loadChanges, loadHolidays]);
 
   // Days already submitted from today on that aren't in the open request --
@@ -214,7 +216,8 @@ export default function AvailabilityScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50">
-      <ScrollView
+      {/* Keeps the holiday note box above the keyboard (22 Dec 2026). */}
+      <KeyboardAwareScrollView
         contentContainerClassName="px-6 py-6"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); loadChanges(); loadHolidays(); }} />}
       >
@@ -349,7 +352,7 @@ export default function AvailabilityScreen() {
             }}
           />
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
