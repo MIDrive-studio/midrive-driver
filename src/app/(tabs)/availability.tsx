@@ -1,11 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { functionErrorMessage } from "@/lib/function-error";
 import { supabase } from "@/lib/supabase";
 import { useMarkReadOnFocus } from "@/lib/notifications";
-import { dateWindow, formatDayLabel } from "@/lib/dates";
+import { dateWindow, formatDayLabel, todayISODate } from "@/lib/dates";
+import { portalGet, portalPost } from "@/lib/portal-api";
+import { canRequestChange, changeCutoffLabel } from "@/lib/changeWindow";
+
+// A change to a submitted day (22 Dec 2026): asked for here, decided by the
+// site's admin on the Rota (portal /api/driver/availability-change).
+type ChangeRequest = {
+  id: string;
+  date: string;
+  from_status: "in" | "off";
+  to_status: "in" | "off";
+  status: "pending" | "approved" | "rejected" | "withdrawn" | "expired";
+  decision_note: string | null;
+};
+const word = (s: string) => (s === "off" ? "OFF" : "IN");
 import type { AvailabilityStatusResponse, AvailabilitySubmitResponse, AvailabilitySubmission, SubmissionInput } from "@/types/availability";
 
 export default function AvailabilityScreen() {
@@ -20,6 +34,75 @@ export default function AvailabilityScreen() {
   const [mySubmissions, setMySubmissions] = useState<AvailabilitySubmission[]>([]);
   const [pending, setPending] = useState<Record<string, "in" | "off">>({});
   const [submitting, setSubmitting] = useState(false);
+  const [changes, setChanges] = useState<ChangeRequest[]>([]);
+  const [changeBusy, setChangeBusy] = useState<string | null>(null);
+
+  const loadChanges = useCallback(async () => {
+    const result = await portalGet<{ requests: ChangeRequest[] }>("/api/driver/availability-change");
+    if (result.ok) setChanges(result.value.requests ?? []);
+  }, []);
+
+  function askChange(date: string, to: "in" | "off") {
+    const { weekday, dayMonth } = formatDayLabel(date);
+    Alert.alert("Request a change", `Ask your manager to make you ${word(to)} on ${weekday} ${dayMonth}?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Send request",
+        onPress: async () => {
+          setChangeBusy(date);
+          setError(null);
+          const result = await portalPost<{ request: ChangeRequest }>("/api/driver/availability-change", { date });
+          setChangeBusy(null);
+          if (!result.ok) setError(result.error);
+          await loadChanges();
+        },
+      },
+    ]);
+  }
+
+  async function withdrawChange(id: string, date: string) {
+    setChangeBusy(date);
+    const result = await portalPost("/api/driver/availability-change", { action: "withdraw", id });
+    setChangeBusy(null);
+    if (!result.ok) setError(result.error);
+    await loadChanges();
+  }
+
+  /** A submitted day: its answer, and asking for / the state of a change. */
+  function submittedLine(date: string, submitted: "in" | "off") {
+    const mine = changes.filter((c) => c.date === date);
+    const waiting = mine.find((c) => c.status === "pending");
+    const lastDecided = mine.find((c) => c.status === "approved" || c.status === "rejected");
+    const to = submitted === "in" ? "off" : "in";
+    return (
+      <View className="gap-1.5">
+        <View className="flex-row items-center gap-1.5">
+          <Feather name="lock" size={12} color="#64748b" />
+          <Text className="text-xs text-slate-500">Submitted: {word(submitted)}</Text>
+        </View>
+        {waiting ? (
+          <View className="flex-row items-center justify-between rounded-lg bg-amber-50 px-3 py-2">
+            <Text className="flex-1 text-xs text-amber-900">Change to {word(waiting.to_status)} requested -- waiting for your manager.</Text>
+            <Pressable onPress={() => withdrawChange(waiting.id, date)} disabled={changeBusy === date}>
+              <Text className="text-xs font-semibold text-amber-900 underline">Withdraw</Text>
+            </Pressable>
+          </View>
+        ) : canRequestChange(date) ? (
+          <Pressable onPress={() => askChange(date, to)} disabled={changeBusy === date} className="self-start rounded-lg border border-slate-300 px-3 py-1.5">
+            <Text className="text-xs font-semibold text-slate-800">{changeBusy === date ? "Sending..." : `Request change to ${word(to)}`}</Text>
+          </Pressable>
+        ) : (
+          <Text className="text-xs text-slate-400">Changes for this day closed {changeCutoffLabel(date)} (18 hours before the route). Call your manager.</Text>
+        )}
+        {lastDecided && !waiting ? (
+          <Text className={`text-xs ${lastDecided.status === "approved" ? "text-green-700" : "text-red-600"}`}>
+            Your request to be {word(lastDecided.to_status)} was {lastDecided.status === "approved" ? "accepted" : "not accepted"}
+            {lastDecided.decision_note ? `: "${lastDecided.decision_note}"` : "."}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -56,7 +139,13 @@ export default function AvailabilityScreen() {
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadChanges();
+  }, [load, loadChanges]);
+
+  // Days already submitted from today on that aren't in the open request --
+  // still shown, so a change can be asked for after the request has closed.
+  const today = todayISODate();
+  const otherSubmitted = mySubmissions.filter((s) => s.date >= today && !dates.includes(s.date)).sort((a, b) => a.date.localeCompare(b.date));
 
   function submittedStatusFor(date: string) {
     return mySubmissions.find((s) => s.date === date)?.status ?? null;
@@ -107,7 +196,7 @@ export default function AvailabilityScreen() {
     <SafeAreaView className="flex-1 bg-slate-50">
       <ScrollView
         contentContainerClassName="px-6 py-6"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); loadChanges(); }} />}
       >
         <Text className="mb-1 text-2xl font-bold text-slate-900">Availability</Text>
 
@@ -133,9 +222,28 @@ export default function AvailabilityScreen() {
             <Text className="text-sm font-semibold text-slate-700">No active availability request</Text>
             <Text className="mt-1 text-xs text-slate-400">Your admin hasn&apos;t opened a new request yet.</Text>
           </View>
-        ) : (
+        ) : null}
+
+        {!loadError && otherSubmitted.length > 0 ? (
+          <View className="mt-4">
+            <Text className="mb-2 text-sm font-semibold text-slate-700">Your submitted days</Text>
+            {otherSubmitted.map((s) => {
+              const { weekday, dayMonth } = formatDayLabel(s.date);
+              return (
+                <View key={s.date} className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <Text className="mb-2 font-semibold text-slate-800">
+                    {weekday} {dayMonth}
+                  </Text>
+                  {submittedLine(s.date, s.status as "in" | "off")}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {loadError || !requestId ? null : (
           <>
-            <Text className="mb-1 text-xs text-slate-400">Submissions are locked once sent.</Text>
+            <Text className="mb-1 text-xs text-slate-400">Once sent, a day can only be changed by asking your manager -- up to 18 hours before the route.</Text>
             <Text className="mb-4 text-slate-500">Tell us which days you&apos;re IN or OFF for this period.</Text>
 
             {dates.map((date) => {
@@ -160,12 +268,7 @@ export default function AvailabilityScreen() {
                   </View>
 
                   {isLocked ? (
-                    <View className="flex-row items-center gap-1.5">
-                      <Feather name="lock" size={12} color="#64748b" />
-                      <Text className="text-xs text-slate-500">
-                        Submitted: {submitted === "off" ? "OFF" : "IN"} -- changes are not allowed here. Contact your manager to make any changes.
-                      </Text>
-                    </View>
+                    submittedLine(date, submitted as "in" | "off")
                   ) : (
                     <>
                       {offLimitReached && (
