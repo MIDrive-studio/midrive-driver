@@ -14,6 +14,7 @@ import { InspectionSyncProvider } from "@/lib/inspection-sync";
 import { registerForPushNotificationsAsync } from "@/lib/push-notifications";
 import { holdUpright } from "@/lib/orientation";
 import { installErrorReporting, setErrorReportPage } from "@/lib/error-report";
+import { UpdateReadyBar } from "@/components/update-ready-bar";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -205,6 +206,7 @@ function RootNavigator() {
             modal sheet leaves a strip of the home screen showing round it. */}
         <Stack.Screen name="vehicle-check" options={{ presentation: "fullScreenModal" }} />
       </Stack>
+      <UpdateReadyBar />
     </>
   );
 }
