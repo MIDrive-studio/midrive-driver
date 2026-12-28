@@ -30,12 +30,15 @@ export type Escalation = {
   driver_responded_at: string | null;
   outcome_reason: string | null;
   sent_at: string;
+  /** Where Amazon's route says it was delivered, looked up by MiDrive (since 28 Dec 2026). */
+  delivery_address: string | null;
+  delivered_at: string | null;
 };
 
 export type EscalationFile = { id: string; kind: "admin" | "driver"; file_path: string; file_name: string | null; url: string | null };
 
 const COLUMNS =
-  "id, defect, description, occurred_on, package_scan, tracking_ids, disputable, status, admin_note, driver_due_at, driver_statement, driver_reasons, driver_responded_at, outcome_reason, sent_at";
+  "id, defect, description, occurred_on, package_scan, tracking_ids, disputable, status, admin_note, driver_due_at, driver_statement, driver_reasons, driver_responded_at, outcome_reason, sent_at, delivery_address, delivered_at";
 
 /** The quick reasons a driver can tick, on top of writing what happened. */
 export const ESCALATION_REASONS = [

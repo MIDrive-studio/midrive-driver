@@ -141,6 +141,18 @@ export default function EscalationScreen() {
                 <Text className="mt-1 text-sm text-slate-800">{row.package_scan}</Text>
               </>
             ) : null}
+            {row.delivery_address ? (
+              <>
+                <Text className="mt-3 text-xs font-medium uppercase text-slate-400">Delivery address</Text>
+                <Text className="mt-1 text-sm text-slate-800">{row.delivery_address}</Text>
+                {row.delivered_at ? (
+                  <Text className="mt-0.5 text-xs text-slate-500">
+                    Scanned{" "}
+                    {new Date(row.delivered_at).toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
             <Text className="mt-3 text-xs font-medium uppercase text-slate-400">Tracking ID{row.tracking_ids.length === 1 ? "" : "s"}</Text>
             <Text className="mt-1 font-mono text-xs text-slate-700">{row.tracking_ids.join(", ")}</Text>
             {row.admin_note ? (
