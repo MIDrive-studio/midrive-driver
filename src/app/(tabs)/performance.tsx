@@ -879,8 +879,12 @@ function MetricDetail({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable className="flex-1 justify-end bg-black/40" onPress={onClose}>
-        <Pressable className="rounded-t-2xl bg-white px-6 pb-10 pt-5" onPress={() => {}}>
+        {/* Height-capped and scrolling: with the breakdown and five coaching
+            tips the sheet is taller than a phone, and without this its top
+            went off the screen with no way back to it (the user, 28 Dec 2026). */}
+        <Pressable className="max-h-[92%] rounded-t-2xl bg-white pb-8 pt-5" onPress={(e) => e.stopPropagation()}>
           <View className="mb-4 h-1 w-10 self-center rounded-full bg-slate-200" />
+          <ScrollView className="px-6" showsVerticalScrollIndicator>
 
           <Text className="text-lg font-bold text-slate-900">{spec.label}</Text>
           <Text className="mt-0.5 text-xs text-slate-500">
@@ -973,7 +977,9 @@ function MetricDetail({
             </View>
           )}
 
-          <Pressable onPress={onClose} className="mt-5 items-center rounded-xl bg-slate-900 py-3">
+          <View className="h-2" />
+          </ScrollView>
+          <Pressable onPress={onClose} className="mx-6 mt-3 items-center rounded-xl bg-slate-900 py-3">
             <Text className="text-sm font-semibold text-white">Close</Text>
           </Pressable>
         </Pressable>
