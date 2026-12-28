@@ -19,6 +19,8 @@ export type Where = {
   profileStatus: "pending" | "completed" | null;
   /** The first path segment, or undefined at "/". */
   segment: string | undefined;
+  /** The second path segment ("sign" in /onboarding/sign), when there is one. */
+  subSegment?: string | undefined;
   /**
    * A document has become required since onboarding finished -- issued by
    * hand, or a version rolled out to existing drivers as well as new ones.
@@ -35,7 +37,7 @@ export type Where = {
 
 /** The route to replace with, or null to stay put. */
 export function whereToSend(where: Where): string | null {
-  const { isSignedIn, status, profileStatus, segment, hasOutstandingDocuments } = where;
+  const { isSignedIn, status, profileStatus, segment, subSegment, hasOutstandingDocuments } = where;
 
   // forgot-password is reachable precisely because nobody signed in can be
   // sitting on it on purpose -- it exists for the moment before sign-in, not
@@ -53,6 +55,13 @@ export function whereToSend(where: Where): string | null {
   // pushing them back in, so the two took turns. It now answers for every
   // onboarding driver, wherever they are, and the rules after it never see one.
   if (status === "onboarding") return segment === "onboarding" ? null : "/onboarding";
+
+  // The documents gate opens each document on /onboarding/sign -- the same
+  // screen onboarding uses. The rule below sent an active driver straight off
+  // it, the gate sent them back, and the document never opened: "keeps
+  // loading then takes them back" (the user, 28 Dec 2026). An active driver
+  // with documents outstanding may stay on the signing screen.
+  if (segment === "onboarding" && subSegment === "sign" && hasOutstandingDocuments && profileStatus !== "pending") return null;
 
   // Activated while the app was open, or on the checklist with no reason to be.
   if (segment === "onboarding") return "/(tabs)/home";

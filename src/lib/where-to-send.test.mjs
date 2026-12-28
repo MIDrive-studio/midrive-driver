@@ -104,6 +104,26 @@ test("an active driver with a complete profile and an outstanding document is ga
   }
 });
 
+test("an active driver opening an outstanding document from the gate stays on the signing screen", () => {
+  assert.equal(
+    whereToSend({ isSignedIn: true, status: "active", profileStatus: "completed", segment: "onboarding", subSegment: "sign", hasOutstandingDocuments: true }),
+    null
+  );
+});
+
+test("an active driver is still sent off the rest of onboarding, and off signing once nothing is outstanding", () => {
+  for (const subSegment of [undefined, "personal", "bank", "documents"]) {
+    assert.equal(
+      whereToSend({ isSignedIn: true, status: "active", profileStatus: "completed", segment: "onboarding", subSegment, hasOutstandingDocuments: true }),
+      "/(tabs)/home"
+    );
+  }
+  assert.equal(
+    whereToSend({ isSignedIn: true, status: "active", profileStatus: "completed", segment: "onboarding", subSegment: "sign", hasOutstandingDocuments: false }),
+    "/(tabs)/home"
+  );
+});
+
 test("clearing the outstanding document sends the driver on to the tabs", () => {
   const result = settle({
     isSignedIn: true, status: "active", profileStatus: "completed", segment: "documents-gate", hasOutstandingDocuments: false,

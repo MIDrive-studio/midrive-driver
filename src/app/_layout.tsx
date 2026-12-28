@@ -36,6 +36,7 @@ function RootNavigator() {
   const outstandingDocuments = useOutstandingDocuments();
 
   const topSegment = segments[0] as string | undefined;
+  const subSegment = segments[1] as string | undefined;
   const statusBarStyle = topSegment === "login" ? "light" : "dark";
 
   useEffect(() => {
@@ -60,6 +61,7 @@ function RootNavigator() {
       status: driver?.status ?? null,
       profileStatus: driver?.profile_status ?? null,
       segment: topSegment,
+      subSegment,
       hasOutstandingDocuments: outstandingDocuments.count > 0,
     });
 
@@ -89,7 +91,7 @@ function RootNavigator() {
 
     lastSent.current = send;
     router.replace(send as Parameters<typeof router.replace>[0]);
-  }, [loading, isSignedIn, driver, topSegment, router, splashHidden, outstandingDocuments.loading, outstandingDocuments.count]);
+  }, [loading, isSignedIn, driver, topSegment, subSegment, router, splashHidden, outstandingDocuments.loading, outstandingDocuments.count]);
 
   // One registration per signed-in driver, not per screen -- see
   // push-notifications.ts for why this never blocks or errors visibly.
