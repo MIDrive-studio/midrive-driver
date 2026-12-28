@@ -766,6 +766,37 @@ function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
           ))}
         </View>
       )}
+      {/* DSC: each concession by day and in full (the user, 28 Dec 2026). */}
+      {breakdown.byDay && breakdown.byDay.length > 0 && (
+        <View className="mt-3">
+          <Text className="text-sm font-semibold text-slate-900">By day</Text>
+          <View className="mt-1.5 flex-row flex-wrap gap-1.5">
+            {breakdown.byDay.map((d) => (
+              <View key={d.date} className="rounded-full border border-slate-200 px-2.5 py-1">
+                <Text className="text-xs text-slate-700">
+                  {shortDay(d.date)}: <Text className="font-bold text-slate-900">{d.count}</Text>
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+      {breakdown.details && breakdown.details.length > 0 && (
+        <View className="mt-3">
+          <Text className="text-sm font-semibold text-slate-900">Details</Text>
+          <View className="mt-1.5 overflow-hidden rounded-lg border border-slate-200">
+            {breakdown.details.map((d, i) => (
+              <View key={`${d.date}-${d.trackingId}-${i}`} className={`px-3 py-2 ${i > 0 ? "border-t border-slate-200" : ""}`}>
+                <View className="flex-row justify-between">
+                  <Text className="text-xs text-slate-500">{shortDay(d.date)}</Text>
+                  <Text className="text-xs text-slate-400">{d.trackingId}</Text>
+                </View>
+                <Text className="mt-0.5 text-sm text-slate-800">{d.reason}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
       {breakdown.official && (
         <View className="mt-2 rounded-lg bg-slate-50 p-3">
           <Text className="text-sm text-slate-700">

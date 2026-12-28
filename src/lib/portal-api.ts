@@ -203,6 +203,10 @@ export type MetricBreakdown =
       total: number;
       /** The score isn't perfect but there's no detail behind it in the reports. */
       noDetail?: boolean;
+      /** DSC: how many concessions each day. */
+      byDay?: { date: string; count: number }[];
+      /** DSC: each concession -- date, Amazon's reason and the tracking ID. */
+      details?: { date: string; reason: string; trackingId: string }[];
     }
   | { status: "none" }
   | { status: "error" };
