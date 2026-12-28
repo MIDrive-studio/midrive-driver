@@ -878,11 +878,15 @@ function MetricDetail({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable className="flex-1 justify-end bg-black/40" onPress={onClose}>
+      <View className="flex-1 justify-end bg-black/40">
+        {/* The backdrop is its own layer behind the sheet, not a frame round it: a
+            Pressable round the ScrollView took the touch first on Android and
+            most swipes never scrolled (the user, 28 Dec 2026). */}
+        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close" />
         {/* Height-capped and scrolling: with the breakdown and five coaching
             tips the sheet is taller than a phone, and without this its top
             went off the screen with no way back to it (the user, 28 Dec 2026). */}
-        <Pressable className="max-h-[92%] rounded-t-2xl bg-white pb-8 pt-5" onPress={(e) => e.stopPropagation()}>
+        <View className="max-h-[92%] rounded-t-2xl bg-white pb-8 pt-5">
           <View className="mb-4 h-1 w-10 self-center rounded-full bg-slate-200" />
           <ScrollView className="px-6" showsVerticalScrollIndicator>
 
@@ -982,8 +986,8 @@ function MetricDetail({
           <Pressable onPress={onClose} className="mx-6 mt-3 items-center rounded-xl bg-slate-900 py-3">
             <Text className="text-sm font-semibold text-white">Close</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -1022,8 +1026,12 @@ function MentorDetail({ open, week, onClose }: { open: boolean; week: Performanc
 
   return (
     <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable className="flex-1 justify-end bg-black/40" onPress={onClose}>
-        <Pressable className="max-h-[80%] rounded-t-3xl bg-white p-5" onPress={(e) => e.stopPropagation()}>
+      <View className="flex-1 justify-end bg-black/40">
+        {/* The backdrop is its own layer behind the sheet, not a frame round it: a
+            Pressable round the ScrollView took the touch first on Android and
+            most swipes never scrolled (the user, 28 Dec 2026). */}
+        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close" />
+        <View className="max-h-[80%] rounded-t-3xl bg-white p-5">
           <View className="mb-3 flex-row items-center justify-between">
             <Text className="text-lg font-bold text-slate-900">Mentor Score</Text>
           </View>
@@ -1066,8 +1074,8 @@ function MentorDetail({ open, week, onClose }: { open: boolean; week: Performanc
           <Pressable onPress={onClose} className="mt-5 items-center rounded-xl bg-slate-900 py-3">
             <Text className="text-sm font-semibold text-white">Close</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
