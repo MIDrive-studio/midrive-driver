@@ -207,6 +207,17 @@ export type MetricBreakdown =
       byDay?: { date: string; count: number }[];
       /** DSC: each concession -- date, Amazon's reason and the tracking ID. */
       details?: { date: string; reason: string; trackingId: string }[];
+      /** CE: each escalation -- what the customer said, and how the appeal went. */
+      escalations?: {
+        date: string | null;
+        when: string | null;
+        trackingId: string;
+        complaint: string | null;
+        category: string;
+        appeal: "not_appealed" | "your_side" | "pending" | "successful" | "unsuccessful" | null;
+        appealLabel: string | null;
+        outcome: string | null;
+      }[];
     }
   | { status: "none" }
   | { status: "error" };

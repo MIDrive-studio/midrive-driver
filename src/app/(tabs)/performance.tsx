@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/lib/auth-context";
@@ -723,6 +724,7 @@ const shortDay = (iso: string) =>
  * the point is what to improve, not a list to argue over.
  */
 function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
+  const router = useRouter();
   if (!breakdown) {
     return (
       <View className="mt-4 flex-row items-center gap-2">
@@ -733,6 +735,7 @@ function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
   }
   if (breakdown.status !== "ready") return null;
 
+  const hasEscalations = (breakdown.escalations?.length ?? 0) > 0;
   // total from the portal; older portal responses only had the list.
   const total = breakdown.total ?? (breakdown as { incidents?: unknown[] }).incidents?.length ?? 0;
   if (breakdown.reportMissing && total === 0) {
@@ -797,6 +800,41 @@ function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
           </View>
         </View>
       )}
+      {/* CE: what the customer said, and the appeal (the user, 28 Dec 2026) -- not Amazon's category line. */}
+      {hasEscalations && (
+        <View className="mt-2 gap-2">
+          {breakdown.escalations!.map((e, i) => (
+            <Pressable
+              key={`${e.trackingId}-${i}`}
+              disabled={e.appeal !== "your_side"}
+              onPress={() => router.push("/escalations")}
+              className="rounded-lg border border-slate-200 p-3"
+            >
+              <View className="flex-row justify-between">
+                <Text className="text-xs text-slate-500">{e.date ? shortDay(e.date) : (e.when ?? "")}</Text>
+                <Text className="text-xs text-slate-400">{e.trackingId}</Text>
+              </View>
+              <Text className="mt-1 text-sm text-slate-800">{e.complaint ?? e.category}</Text>
+              {e.appealLabel ? (
+                <Text
+                  className={`mt-2 text-sm font-semibold ${
+                    e.appeal === "successful"
+                      ? "text-green-700"
+                      : e.appeal === "unsuccessful"
+                        ? "text-red-600"
+                        : e.appeal === "pending" || e.appeal === "your_side"
+                          ? "text-amber-700"
+                          : "text-slate-600"
+                  }`}
+                >
+                  {e.appealLabel}
+                </Text>
+              ) : null}
+              {e.outcome ? <Text className="mt-1 text-xs leading-4 text-slate-600">Amazon: {e.outcome}</Text> : null}
+            </Pressable>
+          ))}
+        </View>
+      )}
       {breakdown.official && (
         <View className="mt-2 rounded-lg bg-slate-50 p-3">
           <Text className="text-sm text-slate-700">
@@ -814,7 +852,7 @@ function WhatHappened({ breakdown }: { breakdown: MetricBreakdown | null }) {
         <Text className="mt-1 text-sm text-slate-600">
           {breakdown.noDetail ? "No deep-dive data available for this week." : "Nothing to work on here this week. 👏"}
         </Text>
-      ) : (
+      ) : hasEscalations ? null : (
         <>
           <View className="mt-2 gap-1">
             {breakdown.byReason.map((r) => (
