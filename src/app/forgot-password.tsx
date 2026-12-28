@@ -11,12 +11,23 @@ import { supabase } from "@/lib/supabase";
 // won't burn before the driver ever sees it. This screen's only job is to
 // ask for the email and fire the request; see lib/supabase.ts for why this
 // app never tries to catch the link itself.
+//
+// The request goes to the portal (/api/auth/forgot-password, for: "driver"),
+// which sends the email itself. Until 28 Dec 2026 it went straight to
+// Supabase, whose mailer is rate limited and whose refusals this screen threw
+// away -- a driver was told "we've sent a link" when nothing had gone. The
+// portal also records a request for an address no login uses, so the office
+// can see who is stuck. Supabase is only the fallback if the portal can't be
+// reached.
+
+const PORTAL = process.env.EXPO_PUBLIC_PORTAL_URL?.replace(/\/$/, "") ?? "https://midrive-v2.vercel.app";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const canSubmit = email.trim().length > 0 && !submitting;
 
@@ -25,15 +36,40 @@ export default function ForgotPasswordScreen() {
     if (!trimmedEmail) return;
 
     setSubmitting(true);
+    setError(null);
 
-    // Not told apart from a failure: whether this email has an account is
-    // not something to reveal to whoever is standing at the login screen.
-    await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-      redirectTo: "https://midrive-v2.vercel.app/reset-password",
-    });
+    // Whether this email has an account is not told apart: that is not
+    // something to reveal to whoever is standing at the login screen. A
+    // malformed address, or MiDrive being unable to send mail at all, is.
+    try {
+      const response = await fetch(`${PORTAL}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmedEmail, for: "driver" }),
+      });
+      if (response.ok) {
+        setSent(true);
+      } else {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        setError(body.error ?? "We couldn't send the link just now. Please try again in a minute.");
+      }
+    } catch {
+      // Portal unreachable: fall back to Supabase's own reset email.
+      const { error: fallbackError } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+        redirectTo: `${PORTAL}/reset-password`,
+      });
+      if (fallbackError) {
+        setError(
+          fallbackError.status === 429
+            ? "Too many reset requests just now. Please wait a few minutes and try again."
+            : "We couldn't send the link. Check your internet connection and try again."
+        );
+      } else {
+        setSent(true);
+      }
+    }
 
     setSubmitting(false);
-    setSent(true);
   }
 
   return (
@@ -57,6 +93,10 @@ export default function ForgotPasswordScreen() {
                   If an account exists for that email, we&apos;ve sent a link to reset your password. Check your
                   inbox, open it on this phone, and follow the instructions there.
                 </Text>
+                <Text className="mt-3 text-sm leading-5 text-slate-500">
+                  Nothing after a few minutes? Check your junk or spam folder, and make sure this is the email your office
+                  has for you. If it still doesn&apos;t arrive, ask your office to check the email address they have for you.
+                </Text>
 
                 <Pressable
                   onPress={() => router.replace("/login")}
@@ -67,6 +107,12 @@ export default function ForgotPasswordScreen() {
               </View>
             ) : (
               <View>
+                {error && (
+                  <View className="mb-4 rounded-lg bg-red-50 px-4 py-3">
+                    <Text className="text-sm text-red-700">{error}</Text>
+                  </View>
+                )}
+
                 <Text className="mb-1 text-sm font-medium text-slate-700">Email</Text>
                 <TextInput
                   value={email}
