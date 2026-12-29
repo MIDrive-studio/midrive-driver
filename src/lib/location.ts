@@ -16,9 +16,12 @@ const SHIFT_STOPPED_NOTICE_KEY = "driver-shift-stopped-notice";
 // their position at midnight, and on Sunday, and next week. That is both a real
 // intrusion and the sort of thing a store reviewer asks about.
 //
-// Twelve hours sits beyond any legal driving day rather than near one, so the
-// cap only ever catches a forgotten shift and never a long one.
-const MAX_SHIFT_MS = 12 * 60 * 60 * 1000;
+// Thirteen hours (the user, 29 Dec 2026), the same limit at which MiDrive
+// itself ends a shift still open (midrive-v2 app/api/shifts/auto-end) -- so
+// the phone stops sharing and the server closes the shift at the same moment.
+// It sits beyond any legal driving day, so it only ever catches a forgotten
+// shift and never a long one.
+const MAX_SHIFT_MS = 13 * 60 * 60 * 1000;
 
 export type DriverLocationContext = {
   driverId: string;
