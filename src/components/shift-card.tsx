@@ -127,6 +127,19 @@ export function ShiftCard({ driver }: { driver: Driver }) {
         return;
       }
 
+      // The server already has a shift open for this driver: this phone had
+      // lost track of it (location sharing stopped, or the open-shift lookup
+      // failed on poor signal) and tried to start another. Not an error to
+      // show -- offer that shift back, the same "Carry on with this shift" a
+      // reinstall gets (the user, 29 Dec 2026: Daniel White, 08:59).
+      if (result.reason?.includes("A shift is already open")) {
+        const open = await findOpenShift(driver.id).catch(() => null);
+        if (open) {
+          setOpenShift(open);
+          return;
+        }
+      }
+
       // An empty reason means they declined the explanation, which needs no
       // error shown back at them -- they know what they chose.
       erroredCheckId.current = check.inspectionId;

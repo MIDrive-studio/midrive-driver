@@ -93,6 +93,9 @@ export const reportingFetch: typeof fetch = async (input, init) => {
     const body = (await response.clone().json().catch(() => ({}))) as { message?: string; code?: string; details?: string; hint?: string; error?: string };
     // .single() with no row (406 / PGRST116) and a page past the end (416) are answers, not faults.
     if (response.status === 406 || response.status === 416 || body.code === "PGRST116") return response;
+    // start_shift refusing because a shift is already open: the shift card
+    // picks that shift back up ("Carry on with this shift") -- handled, not a fault.
+    if (/A shift is already open/.test(body.message ?? "")) return response;
     const rest = url.pathname.match(/^\/rest\/v1\/(rpc\/)?([^/?]+)/);
     const target = rest ? `${rest[1] ? "rpc " : ""}${rest[2]}` : url.pathname.replace(/^\/storage\/v1\/object\/(sign\/|public\/)?/, "storage ").split("/").slice(0, 2).join("/");
     const method = (init?.method ?? "GET").toUpperCase();
