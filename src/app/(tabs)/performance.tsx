@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { pingActivity } from "@/lib/activity-ping";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useAuth } from "@/lib/auth-context";
@@ -86,6 +87,12 @@ function formatMetric(value: number | null | undefined, spec: MetricSpec): strin
 }
 
 export default function PerformanceScreen() {
+  // Each time the tab is opened, for the owner's App impact (the portal keeps one every 15 minutes).
+  useFocusEffect(
+    useCallback(() => {
+      pingActivity("viewed_performance");
+    }, [])
+  );
   useMarkReadOnFocus("scorecard");
   const { driver } = useAuth();
   const [loading, setLoading] = useState(true);

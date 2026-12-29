@@ -9,7 +9,7 @@ import { portalPost } from "@/lib/portal-api";
 // most one "opened" every 15 minutes. Never shown to the driver and never
 // allowed to get in the way: a failure is ignored.
 
-export function pingActivity(event: "signed_in" | "opened"): void {
+export function pingActivity(event: "signed_in" | "opened" | "viewed_performance"): void {
   const version = `${Constants.expoConfig?.version ?? "?"}${Updates.updateId ? ` (${Updates.updateId.slice(0, 8)})` : ""}`;
   const platform = Platform.OS === "ios" ? "iPhone" : Platform.OS === "android" ? "Android" : Platform.OS;
   void portalPost("/api/driver/activity", { event, source: "app", version, platform }).catch(() => undefined);
