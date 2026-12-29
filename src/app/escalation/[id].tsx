@@ -14,6 +14,7 @@ import {
   type EscalationFile,
 } from "@/lib/escalations";
 import { KeyboardAwareScrollView } from "@/components/keyboard-aware-scroll-view";
+import { readableScan } from "@/lib/scan-text";
 
 // One customer escalation: what the customer said, anything the office
 // attached (usually the POD photo), and the driver's side -- a few tick-box
@@ -138,7 +139,7 @@ export default function EscalationScreen() {
             {row.package_scan ? (
               <>
                 <Text className="mt-3 text-xs font-medium uppercase text-slate-400">How the parcel was scanned</Text>
-                <Text className="mt-1 text-sm text-slate-800">{row.package_scan}</Text>
+                <Text className="mt-1 text-sm text-slate-800">{readableScan(row.package_scan)}</Text>
               </>
             ) : null}
             {row.delivery_address ? (
