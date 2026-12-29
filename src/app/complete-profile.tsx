@@ -51,7 +51,7 @@ const REQUIRED: { key: keyof FormState; label: string }[] = [
   { key: "next_of_kin_phone", label: "Next of Kin Phone" },
   { key: "next_of_kin_relationship", label: "Relationship to You" },
   { key: "ni_number", label: "National Insurance Number" },
-  { key: "bank_account_name", label: "Bank Account Name" },
+  { key: "bank_account_name", label: "Name of Account Holder" },
   { key: "bank_sort_code", label: "Sort Code" },
   { key: "bank_account_number", label: "Account Number" },
 ];
@@ -275,7 +275,7 @@ export default function CompleteProfileScreen() {
             <Field label="VAT Number" value={form.vat_number} onChangeText={(v) => set("vat_number", v.toUpperCase())} autoCapitalize="characters" />
           )}
 
-          <Field label="Bank Account Name" value={form.bank_account_name} onChangeText={(v) => set("bank_account_name", v)} autoCapitalize="words" />
+          <Field label="Name of Account Holder" value={form.bank_account_name} onChangeText={(v) => set("bank_account_name", v)} autoCapitalize="words" />
           <Field label="Sort Code" value={form.bank_sort_code} onChangeText={(v) => set("bank_sort_code", v)} keyboardType="numeric" maxLength={6} />
           <Field label="Account Number" value={form.bank_account_number} onChangeText={(v) => set("bank_account_number", v)} keyboardType="numeric" maxLength={8} />
 

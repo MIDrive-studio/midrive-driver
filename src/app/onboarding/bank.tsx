@@ -81,7 +81,7 @@ export default function BankStep() {
     const accountDigits = accountNumber.replace(/\D/g, "");
 
     if (!accountName.trim()) {
-      setError("The name on the account is needed.");
+      setError("The name of the account holder is needed.");
       return;
     }
     // Checked before saving rather than after a failed payment. A sort code is
@@ -146,7 +146,7 @@ export default function BankStep() {
           ) : null}
 
           <Field
-            label="Name on the account"
+            label="Name of Account Holder"
             value={accountName}
             onChangeText={setAccountName}
             placeholder="As your bank has it"

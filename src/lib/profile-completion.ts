@@ -22,7 +22,7 @@ export const PROFILE_REQUIRED_FIELDS: { key: keyof Driver; label: string }[] = [
   { key: "city", label: "City" },
   { key: "postcode", label: "Postcode" },
   { key: "ni_number", label: "National Insurance Number" },
-  { key: "bank_account_name", label: "Bank Account Name" },
+  { key: "bank_account_name", label: "Name of Account Holder" },
   { key: "bank_sort_code", label: "Sort Code" },
   { key: "bank_account_number", label: "Account Number" },
   { key: "next_of_kin_name", label: "Next of Kin" },
