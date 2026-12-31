@@ -10,6 +10,8 @@ import {
   clearShiftStoppedNotice,
   startShift,
   findOpenShift,
+  checkAlreadyStartedShift,
+  CHECK_ALREADY_USED_MESSAGE,
   resumeShift,
   endOpenShift,
   type OpenShift,
@@ -244,6 +246,13 @@ export function ShiftCard({ driver }: { driver: Driver }) {
         // only where location has already been agreed to.
         if (!on && check && autoStartedFor.current !== check.inspectionId) {
           autoStartedFor.current = check.inspectionId;
+          // This check's shift has been and gone: say so rather than try.
+          if (await checkAlreadyStartedShift(check.inspectionId).catch(() => false)) {
+            if (cancelled) return;
+            erroredCheckId.current = check.inspectionId;
+            setError(CHECK_ALREADY_USED_MESSAGE);
+            return;
+          }
           if (await locationAlreadyAgreed()) {
             if (!cancelled) await begin(check, false);
           }

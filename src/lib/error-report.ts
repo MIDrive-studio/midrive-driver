@@ -25,6 +25,18 @@ const ENDPOINT = `${IS_WEB ? "" : PORTAL}/api/errors/report`;
 type AppEvent = { source: string; kind: "db" | "api" | "crash"; message: string; page: string; detail?: Record<string, unknown>; appVersion: string };
 
 let getToken: () => Promise<string | null> = async () => null;
+let refreshAccessToken: (() => Promise<string | null>) | null = null;
+
+/**
+ * How to get a fresh sign-in token when the server says the one sent has
+ * expired. The Supabase client only refreshes a token it thinks is expiring,
+ * judged by the phone's own clock -- a phone running slow sends one the
+ * server has already expired ("JWT expired": Richard Cehaniuc, 29 and 31 Dec
+ * 2026, a vehicle-check read and a location update during a shift).
+ */
+export function configureTokenRefresh(refresh: () => Promise<string | null>) {
+  refreshAccessToken = refresh;
+}
 let currentPage = "";
 const queue: AppEvent[] = [];
 const sentThisSession = new Set<string>();
@@ -84,8 +96,26 @@ export function reportAppError(event: { kind: AppEvent["kind"]; message: string;
 
 /** A fetch for the Supabase client that reports failed database and storage requests. */
 export const reportingFetch: typeof fetch = async (input, init) => {
-  const response = await rawFetch(input, init);
+  let response = await rawFetch(input, init);
   if (response.ok) return response;
+  // An expired token: refresh it and send the request once more (see configureTokenRefresh).
+  if (response.status === 401 && refreshAccessToken) {
+    try {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const body = (await response.clone().json().catch(() => ({}))) as { message?: string };
+      if (!url.includes("/auth/") && /JWT expired/i.test(body.message ?? "")) {
+        const token = await refreshAccessToken();
+        if (token) {
+          const headers = new Headers(init?.headers);
+          headers.set("Authorization", `Bearer ${token}`);
+          response = await rawFetch(input, { ...init, headers });
+          if (response.ok) return response;
+        }
+      }
+    } catch {
+      // Fall through and report the original failure.
+    }
+  }
   try {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     // Wrong password, expired session: shown to the user already, not a fault.

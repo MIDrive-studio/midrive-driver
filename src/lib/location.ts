@@ -222,6 +222,22 @@ async function askForLocation(onDisclosure: () => Promise<boolean>): Promise<Exc
  */
 export type OpenShift = { id: string; startedAt: number; inspectionId: string; vehicleId: string; registration: string };
 
+/**
+ * Whether a vehicle check has already started a shift (start_shift() refuses
+ * a second one). Asked before the shift card starts a shift by itself: its
+ * "already tried this check" memory goes when the home screen is rebuilt --
+ * after the end-shift screen, for one -- and it then tried again on the check
+ * just used, refused every time (Richard Cehaniuc, 29-30 Dec 2026).
+ */
+export async function checkAlreadyStartedShift(inspectionId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("driver_shifts").select("id").eq("inspection_id", inspectionId).limit(1);
+  if (error) return false;
+  return (data ?? []).length > 0;
+}
+
+/** start_shift()'s own wording, so the card shows its "do another check" state. */
+export const CHECK_ALREADY_USED_MESSAGE = "This vehicle check has already started a shift. Do another vehicle check to start a new one.";
+
 export async function findOpenShift(driverId: string): Promise<OpenShift | null> {
   const { data: shift } = await supabase
     .from("driver_shifts")
