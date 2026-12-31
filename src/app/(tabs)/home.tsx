@@ -45,6 +45,18 @@ export default function HomeScreen() {
             </Text>
           </View>
 
+          {/* Your details -- personal, address and bank, any time (the user, 31
+              Dec 2026: there was no way back to them once a profile was done). */}
+          <Pressable
+            onPress={() => router.push("/complete-profile")}
+            accessibilityRole="button"
+            accessibilityLabel="Your details"
+            hitSlop={8}
+            className="mr-2 h-11 w-11 items-center justify-center rounded-full bg-surface"
+          >
+            <Feather name="user" size={18} color="#64748b" />
+          </Pressable>
+
           {/* Notifications: availability requests, scorecards, payslips -- see
               lib/notifications.ts. The red count is the unread ones. */}
           <Pressable

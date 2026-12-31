@@ -113,6 +113,12 @@ async function upload(uri: string, path: string): Promise<string | null> {
   return error ? error.message : null;
 }
 
+/** A proof-of-address photo (lib/detail-changes.ts), shrunk and checked like any document. Null when it saved. */
+export async function uploadProofOfAddress(photo: PickedPhoto, path: string): Promise<string | null> {
+  const { uri } = await prepare(photo);
+  return upload(uri, path);
+}
+
 export type Confirmed = {
   /** As the driver confirmed it, which may differ from what was read. */
   documentNumber: string | null;

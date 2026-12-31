@@ -19,12 +19,14 @@ export type DriverNotification = {
 };
 
 /** Which tab a notification is about -- the same mapping as tapping a push (_layout.tsx). */
-export function notificationTab(type: string): "/(tabs)/availability" | "/(tabs)/payroll" | "/(tabs)/performance" | "/(tabs)/home" | "/escalations" {
+export function notificationTab(type: string): "/(tabs)/availability" | "/(tabs)/payroll" | "/(tabs)/performance" | "/(tabs)/home" | "/escalations" | "/complete-profile" {
   if (type === "availability_request") return "/(tabs)/availability";
   if (type === "payslip") return "/(tabs)/payroll";
   if (type === "scorecard") return "/(tabs)/performance";
   // Customer escalations have their own screen; see escalations.tsx.
   if (type === "escalation") return "/escalations";
+  // A bank details or address change the office approved or rejected.
+  if (type === "details") return "/complete-profile";
   return "/(tabs)/home";
 }
 

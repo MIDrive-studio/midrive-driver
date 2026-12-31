@@ -119,7 +119,9 @@ function RootNavigator() {
               ? "/(tabs)/performance"
               : type === "escalation"
                 ? "/escalations"
-                : "/(tabs)/home";
+                : type === "details"
+                  ? "/complete-profile"
+                  : "/(tabs)/home";
       router.replace(tab);
     };
 

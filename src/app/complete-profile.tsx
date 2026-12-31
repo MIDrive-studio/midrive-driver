@@ -89,6 +89,23 @@ function Field({
   );
 }
 
+/** Details the office already holds: shown, with the way to ask for a change. */
+function LockedSummary({ lines, note, action, onPress }: { lines: string[]; note: string; action: string; onPress: () => void }) {
+  return (
+    <View className="mb-4 rounded-lg border border-slate-200 bg-white p-4">
+      {lines.map((l) => (
+        <Text key={l} className="text-sm text-slate-800">
+          {l}
+        </Text>
+      ))}
+      <Text className="mt-2 text-xs text-slate-500">{note}</Text>
+      <Pressable onPress={onPress} accessibilityRole="button" className="mt-3 items-center rounded-lg border border-slate-300 py-2.5 active:bg-slate-50">
+        <Text className="text-sm font-semibold text-slate-800">{action}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function DateField({ label, value, onChange }: { label: string; value: string; onChange: (isoDate: string) => void }) {
   const [show, setShow] = useState(false);
   const dateValue = value ? new Date(`${value}T00:00:00Z`) : new Date(2000, 0, 1);
@@ -185,7 +202,17 @@ export default function CompleteProfileScreen() {
       profile_status: "completed",
     };
 
-    const { error: updateError } = await supabase.from("drivers").update(payload).eq("id", driver.id);
+    // Bank details or an address the office already holds change by request
+    // only (Change buttons below; the database refuses a direct edit), so
+    // they're left out rather than sent back as they are.
+    const { address_line1, address_line2, city, postcode, bank_account_name, bank_sort_code, bank_account_number, ...rest } = payload;
+    const update: Partial<DriverProfileUpdate> = {
+      ...rest,
+      ...(addressLocked ? {} : { address_line1, address_line2, city, postcode }),
+      ...(bankLocked ? {} : { bank_account_name, bank_sort_code, bank_account_number }),
+    };
+
+    const { error: updateError } = await supabase.from("drivers").update(update).eq("id", driver.id);
 
     setSubmitting(false);
 
@@ -207,6 +234,11 @@ export default function CompleteProfileScreen() {
   // to be here and must be able to leave without filling anything in. Same
   // form, different framing, and only one of them gets a way out.
   const onboarding = driver?.profile_status !== "completed";
+  // The same tests the database makes (guard_driver_bank_self_update,
+  // guard_driver_self_update): once the office holds them, a change is a
+  // request it approves (the user, 31 Dec 2026).
+  const bankLocked = driver?.status !== "onboarding" && Boolean(driver?.bank_account_number);
+  const addressLocked = Boolean(driver?.address_line1);
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50">
@@ -245,10 +277,21 @@ export default function CompleteProfileScreen() {
           <Field label="Phone Number" value={form.phone} onChangeText={(v) => set("phone", v)} keyboardType="phone-pad" />
 
           <Text className="mb-3 mt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Address</Text>
-          <Field label="Address Line 1" value={form.address_line1} onChangeText={(v) => set("address_line1", v)} autoCapitalize="words" />
-          <Field label="Address Line 2" value={form.address_line2} onChangeText={(v) => set("address_line2", v)} autoCapitalize="words" />
-          <Field label="City" value={form.city} onChangeText={(v) => set("city", v)} autoCapitalize="words" />
-          <Field label="Postcode" value={form.postcode} onChangeText={(v) => set("postcode", v.toUpperCase())} autoCapitalize="characters" />
+          {addressLocked ? (
+            <LockedSummary
+              lines={[[form.address_line1, form.address_line2].filter(Boolean).join(", "), [form.city, form.postcode].filter(Boolean).join(" ")]}
+              note="A new address needs a photo of a recent letter or bill, and the office approves it."
+              action="Change address"
+              onPress={() => router.push("/change-address")}
+            />
+          ) : (
+            <>
+              <Field label="Address Line 1" value={form.address_line1} onChangeText={(v) => set("address_line1", v)} autoCapitalize="words" />
+              <Field label="Address Line 2" value={form.address_line2} onChangeText={(v) => set("address_line2", v)} autoCapitalize="words" />
+              <Field label="City" value={form.city} onChangeText={(v) => set("city", v)} autoCapitalize="words" />
+              <Field label="Postcode" value={form.postcode} onChangeText={(v) => set("postcode", v.toUpperCase())} autoCapitalize="characters" />
+            </>
+          )}
 
           <Text className="mb-3 mt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Emergency Contact</Text>
           <Field label="Contact Name" value={form.next_of_kin_name} onChangeText={(v) => set("next_of_kin_name", v)} autoCapitalize="words" />
@@ -275,16 +318,31 @@ export default function CompleteProfileScreen() {
             <Field label="VAT Number" value={form.vat_number} onChangeText={(v) => set("vat_number", v.toUpperCase())} autoCapitalize="characters" />
           )}
 
-          <Field label="Name of Account Holder" value={form.bank_account_name} onChangeText={(v) => set("bank_account_name", v)} autoCapitalize="words" />
-          <Field label="Sort Code" value={form.bank_sort_code} onChangeText={(v) => set("bank_sort_code", v)} keyboardType="numeric" maxLength={6} />
-          <Field label="Account Number" value={form.bank_account_number} onChangeText={(v) => set("bank_account_number", v)} keyboardType="numeric" maxLength={8} />
+          {bankLocked ? (
+            <LockedSummary
+              lines={[
+                `Name of Account Holder: ${form.bank_account_name || "—"}`,
+                `Sort Code: ${form.bank_sort_code.replace(/\D/g, "").replace(/(\d{2})(\d{2})(\d{2})/, "$1-$2-$3") || "—"}`,
+                `Account Number: ••••${form.bank_account_number.replace(/\D/g, "").slice(-4)}`,
+              ]}
+              note="New bank details are checked and approved by the office before your pay goes to them."
+              action="Change bank details"
+              onPress={() => router.push("/change-bank")}
+            />
+          ) : (
+            <>
+              <Field label="Name of Account Holder" value={form.bank_account_name} onChangeText={(v) => set("bank_account_name", v)} autoCapitalize="words" />
+              <Field label="Sort Code" value={form.bank_sort_code} onChangeText={(v) => set("bank_sort_code", v)} keyboardType="numeric" maxLength={6} />
+              <Field label="Account Number" value={form.bank_account_number} onChangeText={(v) => set("bank_account_number", v)} keyboardType="numeric" maxLength={8} />
+            </>
+          )}
 
           <Pressable
             onPress={handleSubmit}
             disabled={submitting}
             className="mt-2 items-center rounded-lg bg-slate-900 py-3 disabled:opacity-50"
           >
-            {submitting ? <ActivityIndicator color="white" /> : <Text className="font-semibold text-white">Save & Continue</Text>}
+            {submitting ? <ActivityIndicator color="white" /> : <Text className="font-semibold text-white">{onboarding ? "Save & Continue" : "Save"}</Text>}
           </Pressable>
         </KeyboardAwareScrollView>
     </SafeAreaView>
