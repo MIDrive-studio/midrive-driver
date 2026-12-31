@@ -1,8 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
-import { requestAnalysis, submitInspection, uploadCapture } from "@/lib/inspection";
+import {
+  requestAnalysis,
+  submitInspection,
+  uploadCapture,
+} from "@/lib/inspection";
 import { reconcileActiveShift } from "@/lib/location";
 import type { CapturedPhoto, InspectionPosition } from "@/types/inspection";
 
@@ -74,10 +86,37 @@ async function writeStore(store: Store): Promise<void> {
   listeners.forEach((listener) => listener());
 }
 
+// Every change goes through here, one at a time, each on the store as it is
+// now. The queue used to read the store once, then write that copy back after
+// each upload -- over any photo the driver had taken in the meantime. A
+// driver photographing while earlier angles were still uploading lost them
+// from the list, so they were never sent, and Submit was then refused
+// ("Still to photograph: left, rear_left, right": Costel Laurentiu Mustafa,
+// 30 Dec 2026).
+let storeLock: Promise<unknown> = Promise.resolve();
+function updateStore<T>(change: (store: Store) => T): Promise<T> {
+  const run = storeLock.then(async () => {
+    const store = await readStore();
+    const result = change(store);
+    await writeStore(store);
+    return result;
+  });
+  storeLock = run.catch(() => undefined);
+  return run;
+}
+
 /** One photo accepted on the walk-around. Durable from this point on. */
 export async function enqueuePhoto(
-  check: { inspectionId: string; driverId: string; companyId: string; siteId: string; vehicleId: string; registration: string; date: string },
-  photo: CapturedPhoto
+  check: {
+    inspectionId: string;
+    driverId: string;
+    companyId: string;
+    siteId: string;
+    vehicleId: string;
+    registration: string;
+    date: string;
+  },
+  photo: CapturedPhoto,
 ): Promise<void> {
   const dir = new Directory(ROOT, check.inspectionId);
   if (!dir.exists) dir.create({ intermediates: true });
@@ -90,47 +129,45 @@ export async function enqueuePhoto(
   const dest = new File(dir, `${photo.position}.jpg`);
   await source.copy(dest, { overwrite: true });
 
-  const store = await readStore();
-  const existing = store[check.inspectionId];
+  await updateStore((store) => {
+    const existing = store[check.inspectionId];
 
-  store[check.inspectionId] = {
-    inspectionId: check.inspectionId,
-    driverId: check.driverId,
-    companyId: check.companyId,
-    siteId: check.siteId,
-    vehicleId: check.vehicleId,
-    registration: check.registration,
-    date: check.date,
-    readyToSubmit: existing?.readyToSubmit ?? false,
-    lastError: null,
-    photos: {
-      ...existing?.photos,
-      // A retake always needs a fresh upload, even if the angle it is
-      // replacing already made it to the server.
-      [photo.position]: {
-        localUri: dest.uri,
-        width: photo.width,
-        height: photo.height,
-        bytes: photo.bytes,
-        qualityScore: photo.qualityScore,
-        overridden: photo.overridden,
-        uploaded: false,
+    store[check.inspectionId] = {
+      inspectionId: check.inspectionId,
+      driverId: check.driverId,
+      companyId: check.companyId,
+      siteId: check.siteId,
+      vehicleId: check.vehicleId,
+      registration: check.registration,
+      date: check.date,
+      readyToSubmit: existing?.readyToSubmit ?? false,
+      lastError: null,
+      photos: {
+        ...existing?.photos,
+        // A retake always needs a fresh upload, even if the angle it is
+        // replacing already made it to the server.
+        [photo.position]: {
+          localUri: dest.uri,
+          width: photo.width,
+          height: photo.height,
+          bytes: photo.bytes,
+          qualityScore: photo.qualityScore,
+          overridden: photo.overridden,
+          uploaded: false,
+        },
       },
-    },
-  };
-
-  await writeStore(store);
+    };
+  });
 }
 
 /** The driver pressed Submit. Allows processQueue to call submitInspection. */
 export async function markReadyToSubmit(inspectionId: string): Promise<void> {
-  const store = await readStore();
-  const check = store[inspectionId];
-  if (!check) return;
-
-  check.readyToSubmit = true;
-  check.lastError = null;
-  await writeStore(store);
+  await updateStore((store) => {
+    const check = store[inspectionId];
+    if (!check) return;
+    check.readyToSubmit = true;
+    check.lastError = null;
+  });
 }
 
 /**
@@ -142,7 +179,9 @@ export async function markReadyToSubmit(inspectionId: string): Promise<void> {
  * signal did take it, and asking them to take it again because the network
  * hasn't caught up is exactly the kind of wait this queue exists to remove.
  */
-export async function queuedPhotosFor(inspectionId: string): Promise<Partial<Record<InspectionPosition, CapturedPhoto>>> {
+export async function queuedPhotosFor(
+  inspectionId: string,
+): Promise<Partial<Record<InspectionPosition, CapturedPhoto>>> {
   const store = await readStore();
   const check = store[inspectionId];
   if (!check) return {};
@@ -185,7 +224,7 @@ async function runQueue(): Promise<void> {
   const checks = Object.values(store);
 
   for (const check of checks) {
-    await processOne(check, store);
+    await processOne(check.inspectionId);
   }
 
   // Piggybacks on this same retry cycle rather than running its own -- a
@@ -195,11 +234,17 @@ async function runQueue(): Promise<void> {
   await reconcileActiveShift();
 }
 
-async function processOne(check: PendingCheck, store: Store): Promise<void> {
+async function processOne(inspectionId: string): Promise<void> {
   try {
-    for (const position of Object.keys(check.photos) as InspectionPosition[]) {
-      const photo = check.photos[position];
-      if (!photo || photo.uploaded) continue;
+    // Read afresh for each photo, so one taken while this runs is sent too.
+    for (;;) {
+      const check = (await readStore())[inspectionId];
+      if (!check) return;
+      const position = (Object.keys(check.photos) as InspectionPosition[]).find(
+        (p) => check.photos[p] && !check.photos[p]!.uploaded,
+      );
+      if (!position) break;
+      const photo = check.photos[position]!;
 
       await withTimeout(
         uploadCapture(check.inspectionId, check.companyId, {
@@ -211,34 +256,63 @@ async function processOne(check: PendingCheck, store: Store): Promise<void> {
           qualityScore: photo.qualityScore,
           overridden: photo.overridden,
         }),
-        30_000
+        30_000,
       );
 
-      photo.uploaded = true;
-      await writeStore(store);
+      // Marked sent only if it's still the same photo -- a retake while it
+      // uploaded replaced it and needs sending itself.
+      await updateStore((store) => {
+        const now = store[inspectionId]?.photos[position];
+        if (now && now.localUri === photo.localUri) now.uploaded = true;
+      });
     }
 
-    const allUploaded = Object.values(check.photos).every((photo) => photo?.uploaded);
+    const check = (await readStore())[inspectionId];
+    if (!check) return;
+    const allUploaded = Object.values(check.photos).every(
+      (photo) => photo?.uploaded,
+    );
     if (!allUploaded || !check.readyToSubmit) return;
 
-    await withTimeout(submitInspection(check.inspectionId), 20_000);
-    void requestAnalysis(check.inspectionId);
+    try {
+      await withTimeout(submitInspection(inspectionId), 20_000);
+    } catch (error) {
+      // The server says angles are missing: sending it again can never work.
+      // Stop, so the same van's check resumes and asks for what's missing.
+      if (/not finished/i.test((error as Error).message)) {
+        await updateStore((store) => {
+          const c = store[inspectionId];
+          if (c) {
+            c.readyToSubmit = false;
+            c.lastError = (error as Error).message;
+          }
+        });
+        return;
+      }
+      throw error;
+    }
+    void requestAnalysis(inspectionId);
 
-    const dir = new Directory(ROOT, check.inspectionId);
+    const dir = new Directory(ROOT, inspectionId);
     if (dir.exists) dir.delete();
 
-    delete store[check.inspectionId];
-    await writeStore(store);
+    await updateStore((store) => {
+      delete store[inspectionId];
+    });
   } catch (error) {
-    check.lastError = (error as Error).message;
-    await writeStore(store);
+    await updateStore((store) => {
+      const c = store[inspectionId];
+      if (c) c.lastError = (error as Error).message;
+    });
   }
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
     promise,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Timed out -- will retry.")), ms)),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Timed out -- will retry.")), ms),
+    ),
   ]);
 }
 
@@ -251,7 +325,9 @@ type SyncState = {
   /** Whether today's date has a locally-complete check not yet confirmed by the server. */
   hasCompleteCheck: (dateISO: string) => boolean;
   /** The locally-complete check for a date, for whatever needs more than a yes/no -- starting a shift needs the actual vehicle. */
-  completeCheckFor: (dateISO: string) => { inspectionId: string; vehicleId: string; registration: string } | null;
+  completeCheckFor: (
+    dateISO: string,
+  ) => { inspectionId: string; vehicleId: string; registration: string } | null;
   /** How many of today's checks are still being sent, for display. */
   pendingCountFor: (dateISO: string) => number;
   /** Whether any pending check has failed and is waiting to be retried. */
@@ -309,28 +385,62 @@ export function InspectionSyncProvider({ children }: { children: ReactNode }) {
     };
   }, [run, refresh]);
 
-  const hasCompleteCheck = useCallback((dateISO: string) => Object.values(store).some((check) => check.date === dateISO && isComplete(check)), [store]);
+  const hasCompleteCheck = useCallback(
+    (dateISO: string) =>
+      Object.values(store).some(
+        (check) => check.date === dateISO && isComplete(check),
+      ),
+    [store],
+  );
 
   const completeCheckFor = useCallback(
     (dateISO: string) => {
-      const check = Object.values(store).find((c) => c.date === dateISO && isComplete(c));
-      return check ? { inspectionId: check.inspectionId, vehicleId: check.vehicleId, registration: check.registration } : null;
+      const check = Object.values(store).find(
+        (c) => c.date === dateISO && isComplete(c),
+      );
+      return check
+        ? {
+            inspectionId: check.inspectionId,
+            vehicleId: check.vehicleId,
+            registration: check.registration,
+          }
+        : null;
     },
-    [store]
+    [store],
   );
 
-  const pendingCountFor = useCallback((dateISO: string) => Object.values(store).filter((check) => check.date === dateISO && isComplete(check)).length, [store]);
+  const pendingCountFor = useCallback(
+    (dateISO: string) =>
+      Object.values(store).filter(
+        (check) => check.date === dateISO && isComplete(check),
+      ).length,
+    [store],
+  );
 
-  const hasError = Object.values(store).some((check) => check.lastError !== null);
+  const hasError = Object.values(store).some(
+    (check) => check.lastError !== null,
+  );
 
-  const value: SyncState = { syncing, hasCompleteCheck, completeCheckFor, pendingCountFor, hasError, retry: () => void run() };
+  const value: SyncState = {
+    syncing,
+    hasCompleteCheck,
+    completeCheckFor,
+    pendingCountFor,
+    hasError,
+    retry: () => void run(),
+  };
 
-  return <InspectionSync.Provider value={value}>{children}</InspectionSync.Provider>;
+  return (
+    <InspectionSync.Provider value={value}>{children}</InspectionSync.Provider>
+  );
 }
 
 export function useInspectionSync(): SyncState {
   const value = useContext(InspectionSync);
-  if (!value) throw new Error("useInspectionSync must be used inside an InspectionSyncProvider.");
+  if (!value)
+    throw new Error(
+      "useInspectionSync must be used inside an InspectionSyncProvider.",
+    );
   return value;
 }
 
